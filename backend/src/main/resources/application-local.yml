@@ -1,0 +1,14 @@
+spring:
+  cloud:
+    nacos:
+      config:
+        enabled: false
+  ai:
+    mcp:
+      client:
+        enabled: ${MCP_ENABLED:true}
+
+logging:
+  level:
+    com.smarttravel: DEBUG
+    org.springframework.ai: INFO

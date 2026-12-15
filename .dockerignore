@@ -1,0 +1,13 @@
+.git
+.gitignore
+.qoder
+.env
+.env.*
+!.env.example
+baidu_map.txt
+*.docx
+~$*
+backend/target
+frontend/node_modules
+frontend/dist
+docs

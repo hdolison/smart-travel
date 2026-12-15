@@ -1,0 +1,35 @@
+services:
+  mysql:
+    ports:
+      - "3306:3306"
+  redis:
+    ports:
+      - "6379:6379"
+  nacos:
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+      - "8849:8080"
+  china-travel-kit:
+    ports:
+      - "8765:8765"
+  train-mcp:
+    ports:
+      - "18080:8080"
+  postgres:
+    ports:
+      - "5432:5432"
+  rabbitmq:
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+  rustfs:
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+  rag-worker:
+    ports:
+      - "8000:8000"
+  expert-team:
+    ports:
+      - "8001:8001"

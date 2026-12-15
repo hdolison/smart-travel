@@ -1,0 +1,1 @@
+ALTER TABLE user_account ADD COLUMN onboarding_seen TINYINT NOT NULL DEFAULT 0;

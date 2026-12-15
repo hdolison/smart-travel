@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能出行 Agent 系统总览</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'JetBrains Mono', monospace; background: #020617; min-height: 100vh; padding: 2rem; color: white; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header { margin-bottom: 1.5rem; }
+    .header-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+    .pulse-dot { width: 12px; height: 12px; background: #22d3ee; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
+    .subtitle { color: #94a3b8; font-size: 0.875rem; margin-left: 1.75rem; line-height: 1.7; }
+    .diagram-container { background: rgba(15, 23, 42, 0.5); border-radius: 1rem; border: 1px solid #1e293b; padding: 1.5rem; overflow-x: auto; }
+    svg { width: 100%; min-width: 900px; display: block; }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.75rem 0 0 0.25rem; }
+    .legend-chip { display: flex; align-items: center; gap: 0.375rem; color: #94a3b8; font-size: 0.7rem; }
+    .legend-box { width: 14px; height: 9px; border-radius: 2px; }
+    .legend-box.emerald { background: rgba(6, 78, 59, 0.4); border: 1px solid #34d399; }
+    .legend-box.cyan { background: rgba(8, 51, 68, 0.4); border: 1px solid #22d3ee; }
+    .legend-box.violet { background: rgba(76, 29, 149, 0.4); border: 1px solid #a78bfa; }
+    .legend-box.amber { background: rgba(120, 53, 15, 0.3); border: 1px solid #fbbf24; }
+    .legend-box.orange { background: rgba(251, 146, 60, 0.3); border: 1px solid #fb923c; }
+    .section-title { margin: 2rem 0 0.75rem; font-size: 0.95rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
+    .section-title::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #22d3ee; }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.625rem; }
+    .step { background: rgba(15, 23, 42, 0.5); border: 1px solid #1e293b; border-radius: 0.625rem; padding: 0.75rem; }
+    .step-num { color: #22d3ee; font-size: 0.65rem; font-weight: 600; letter-spacing: 0.08em; }
+    .step h4 { font-size: 0.75rem; font-weight: 600; margin: 0.25rem 0; }
+    .step p { color: #94a3b8; font-size: 0.65rem; line-height: 1.5; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .card { background: rgba(15, 23, 42, 0.5); border-radius: 0.75rem; border: 1px solid #1e293b; padding: 1.25rem; }
+    .card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .card-dot.cyan { background: #22d3ee; } .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; } .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; } .card-dot.slate { background: #94a3b8; }
+    .card h3 { font-size: 0.875rem; font-weight: 600; }
+    .card ul { list-style: none; color: #94a3b8; font-size: 0.72rem; line-height: 1.65; }
+    .card li { margin-bottom: 0.375rem; }
+    .card code { color: #e2e8f0; background: rgba(30, 41, 59, 0.7); padding: 0 3px; border-radius: 3px; }
+    .footer { text-align: center; margin-top: 1.5rem; color: #475569; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-row"><div class="pulse-dot"></div><h1>智能出行 Agent 系统总览</h1></div>
+      <p class="subtitle">Java 主栈（Spring Boot 3 / Spring AI / MyBatis-Plus）· Python 辅助（RAG Worker）· SSE · MCP · RabbitMQ · Redis Lua · PG pgvector + pg_search · Docker Compose</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 700">
+        <defs>
+          <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- 浏览器 -->
+        <rect x="20" y="300" width="110" height="80" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="75" y="328" fill="white" font-size="11" font-weight="600" text-anchor="middle">浏览器</text>
+        <text x="75" y="344" fill="#94a3b8" font-size="9" text-anchor="middle">SSE 流式解析</text>
+        <text x="75" y="358" fill="#94a3b8" font-size="9" text-anchor="middle">会话 / 引用 / 引导</text>
+
+        <!-- Java 编排区 -->
+        <rect x="150" y="40" width="280" height="620" rx="12" fill="rgba(6, 78, 59, 0.05)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+        <text x="162" y="58" fill="#34d399" font-size="10" font-weight="600">Java 编排层（Spring Boot 3 · Spring AI）</text>
+
+        <rect x="170" y="70" width="240" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="290" y="90" fill="white" font-size="11" font-weight="600" text-anchor="middle">安全入口</text>
+        <text x="290" y="106" fill="#94a3b8" font-size="8" text-anchor="middle">JWT · 登录限流 · 密钥在线轮换</text>
+
+        <rect x="170" y="134" width="240" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="290" y="154" fill="white" font-size="11" font-weight="600" text-anchor="middle">ChatService · Agent Loop</text>
+        <text x="290" y="170" fill="#94a3b8" font-size="8" text-anchor="middle">SSE 事件流 · 工具循环 · 用量结算</text>
+        <text x="290" y="183" fill="#94a3b8" font-size="8" text-anchor="middle">thinking / answer 双通道拆分</text>
+
+        <rect x="170" y="208" width="240" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="290" y="228" fill="white" font-size="11" font-weight="600" text-anchor="middle">ModeRouter · 提示词</text>
+        <text x="290" y="244" fill="#94a3b8" font-size="8" text-anchor="middle">模式互斥/叠加 · 价格与天气约束</text>
+
+        <rect x="170" y="272" width="240" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="290" y="292" fill="white" font-size="11" font-weight="600" text-anchor="middle">ToolBudget · 工具裁剪</text>
+        <text x="290" y="308" fill="#94a3b8" font-size="8" text-anchor="middle">单轮 ≤26 次 · 按模式三层白名单</text>
+
+        <rect x="170" y="336" width="240" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="290" y="356" fill="white" font-size="11" font-weight="600" text-anchor="middle">PythonRecallAdapter</text>
+        <text x="290" y="372" fill="#94a3b8" font-size="8" text-anchor="middle">内部 token · 超时降级 · 引用来源</text>
+
+        <rect x="170" y="400" width="240" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="290" y="420" fill="white" font-size="11" font-weight="600" text-anchor="middle">QuotaService</text>
+        <text x="290" y="436" fill="#94a3b8" font-size="8" text-anchor="middle">Redis Lua 预扣 + 按 usage 结算</text>
+
+        <rect x="170" y="464" width="240" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="290" y="484" fill="white" font-size="11" font-weight="600" text-anchor="middle">引用组装 / 持久化</text>
+        <text x="290" y="500" fill="#94a3b8" font-size="8" text-anchor="middle">K1/K2 · rerank 分 · 上传历史轨迹</text>
+
+        <rect x="170" y="528" width="240" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="290" y="548" fill="white" font-size="11" font-weight="600" text-anchor="middle">MCP / REST 客户端</text>
+        <text x="290" y="564" fill="#94a3b8" font-size="8" text-anchor="middle">SSE · Streamable HTTP · Bearer</text>
+
+        <!-- 外部依赖区 -->
+        <rect x="470" y="40" width="230" height="280" rx="12" fill="rgba(120, 53, 15, 0.05)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+        <text x="482" y="58" fill="#fbbf24" font-size="10" font-weight="600">外部依赖（模型 / MCP / REST）</text>
+
+        <rect x="488" y="66" width="194" height="50" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="585" y="86" fill="white" font-size="10" font-weight="600" text-anchor="middle">模型服务</text>
+        <text x="585" y="101" fill="#94a3b8" font-size="8" text-anchor="middle">Chat / Embedding / Rerank</text>
+
+        <rect x="488" y="128" width="194" height="56" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="585" y="147" fill="white" font-size="10" font-weight="600" text-anchor="middle">MCP 工具集群</text>
+        <text x="585" y="161" fill="#94a3b8" font-size="7.5" text-anchor="middle">12306(SSE) · 百度地图(HTTP)</text>
+        <text x="585" y="173" fill="#94a3b8" font-size="7.5" text-anchor="middle">RollingGo 酒店/门票(Bearer)</text>
+
+        <rect x="488" y="196" width="194" height="44" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="585" y="215" fill="white" font-size="10" font-weight="600" text-anchor="middle">行程数据 sidecar</text>
+        <text x="585" y="230" fill="#94a3b8" font-size="8" text-anchor="middle">china-travel-kit REST</text>
+
+        <rect x="488" y="252" width="194" height="44" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="585" y="271" fill="white" font-size="10" font-weight="600" text-anchor="middle">DeepSeek 搜索 / 抓取</text>
+        <text x="585" y="286" fill="#94a3b8" font-size="8" text-anchor="middle">SSRF 防护 · 预算 3+3</text>
+
+        <!-- MQ -->
+        <rect x="470" y="340" width="230" height="48" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="585" y="360" fill="white" font-size="11" font-weight="600" text-anchor="middle">RabbitMQ</text>
+        <text x="585" y="376" fill="#94a3b8" font-size="8" text-anchor="middle">消息只传 S3 引用 + doc_id · DLQ 重试</text>
+
+        <!-- Python 区 -->
+        <rect x="470" y="410" width="230" height="250" rx="12" fill="rgba(8, 51, 68, 0.05)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
+        <text x="482" y="428" fill="#22d3ee" font-size="10" font-weight="600">Python rag-worker（算力侧）</text>
+
+        <rect x="488" y="438" width="194" height="46" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="585" y="457" fill="white" font-size="10" font-weight="600" text-anchor="middle">/internal/recall</text>
+        <text x="585" y="472" fill="#94a3b8" font-size="8" text-anchor="middle">BM25 + 向量 RRF → 重排 → 阈值</text>
+
+        <rect x="488" y="494" width="194" height="46" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="585" y="513" fill="white" font-size="10" font-weight="600" text-anchor="middle">MQ 消费者</text>
+        <text x="585" y="528" fill="#94a3b8" font-size="8" text-anchor="middle">Pydantic 契约校验 · 手动 ack</text>
+
+        <rect x="488" y="550" width="194" height="46" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="585" y="569" fill="white" font-size="10" font-weight="600" text-anchor="middle">解析 / 切分 / VLM</text>
+        <text x="585" y="584" fill="#94a3b8" font-size="8" text-anchor="middle">页级路由 · 标题栈 · 图表语义</text>
+
+        <rect x="488" y="606" width="194" height="46" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="585" y="625" fill="white" font-size="10" font-weight="600" text-anchor="middle">Embedding → 入库</text>
+        <text x="585" y="640" fill="#94a3b8" font-size="8" text-anchor="middle">bge-m3 · 归一化 · 先删后写</text>
+
+        <!-- 存储与配置区 -->
+        <rect x="740" y="40" width="240" height="620" rx="12" fill="rgba(76, 29, 149, 0.05)" stroke="#a78bfa" stroke-width="1" stroke-dasharray="8,4"/>
+        <text x="752" y="58" fill="#a78bfa" font-size="10" font-weight="600">存储与配置</text>
+
+        <rect x="758" y="70" width="204" height="44" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="860" y="89" fill="white" font-size="10" font-weight="600" text-anchor="middle">Nacos 配置中心</text>
+        <text x="860" y="104" fill="#94a3b8" font-size="8" text-anchor="middle">优先级高于 jar yml · 动态刷新</text>
+
+        <rect x="758" y="128" width="204" height="50" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="860" y="148" fill="white" font-size="10" font-weight="600" text-anchor="middle">MySQL</text>
+        <text x="860" y="163" fill="#94a3b8" font-size="8" text-anchor="middle">会话 · 消息 · 文档 · 上传事件</text>
+
+        <rect x="758" y="192" width="204" height="50" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="860" y="212" fill="white" font-size="10" font-weight="600" text-anchor="middle">Redis</text>
+        <text x="860" y="227" fill="#94a3b8" font-size="8" text-anchor="middle">额度 Lua · 登录限流 · 密钥版本</text>
+
+        <rect x="758" y="256" width="204" height="56" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="860" y="276" fill="white" font-size="10" font-weight="600" text-anchor="middle">PG + pgvector + pg_search</text>
+        <text x="860" y="291" fill="#94a3b8" font-size="8" text-anchor="middle">chunks · HNSW · BM25 双索引</text>
+
+        <rect x="758" y="326" width="204" height="50" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="860" y="346" fill="white" font-size="10" font-weight="600" text-anchor="middle">S3 / RustFS</text>
+        <text x="860" y="361" fill="#94a3b8" font-size="8" text-anchor="middle">原始附件 · 图片原件（溯源）</text>
+
+        <rect x="758" y="400" width="204" height="60" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="860" y="421" fill="white" font-size="10" font-weight="600" text-anchor="middle">Docker Compose</text>
+        <text x="860" y="436" fill="#94a3b8" font-size="8" text-anchor="middle">11 容器 · healthcheck · 腾讯云</text>
+        <text x="860" y="450" fill="#94a3b8" font-size="8" text-anchor="middle">SFTP 原子替换 jar</text>
+
+        <!-- 箭头 -->
+        <path d="M 130 340 C 150 340 150 163 168 163" fill="none" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="136" y="248" fill="#94a3b8" font-size="8">SSE</text>
+
+        <line x1="290" y1="118" x2="290" y2="132" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <line x1="290" y1="192" x2="290" y2="206" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <line x1="290" y1="256" x2="290" y2="270" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <line x1="290" y1="320" x2="290" y2="334" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <line x1="290" y1="384" x2="290" y2="398" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <line x1="290" y1="448" x2="290" y2="462" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <line x1="290" y1="512" x2="290" y2="526" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+        <path d="M 410 160 L 484 92" fill="none" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <text x="420" y="126" fill="#fbbf24" font-size="8">流式 LLM</text>
+        <path d="M 410 176 L 484 156" fill="none" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <text x="424" y="184" fill="#fbbf24" font-size="8">工具调用</text>
+        <path d="M 410 552 C 440 552 446 380 466 372" fill="none" stroke="#fb923c" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <text x="416" y="470" fill="#fb923c" font-size="8">publish</text>
+
+        <line x1="585" y1="388" x2="585" y2="436" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="592" y="414" fill="#fb923c" font-size="8">consume</text>
+
+        <path d="M 410 360 C 440 360 446 458 466 460" fill="none" stroke="#22d3ee" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <text x="412" y="408" fill="#22d3ee" font-size="8">HTTP + 内部 token</text>
+
+        <path d="M 682 628 C 722 628 726 300 756 288" fill="none" stroke="#a78bfa" stroke-width="1.4" marker-end="url(#arrow)"/>
+        <text x="700" y="560" fill="#a78bfa" font-size="8">chunks + 向量</text>
+        <path d="M 682 566 C 712 566 722 372 756 356" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#arrow)"/>
+        <text x="698" y="470" fill="#fbbf24" font-size="8">原图/附件</text>
+
+      </svg>
+      <div class="legend-row">
+        <div class="legend-chip"><span class="legend-box emerald"></span>Java 服务</div>
+        <div class="legend-chip"><span class="legend-box cyan"></span>Python Worker</div>
+        <div class="legend-chip"><span class="legend-box orange"></span>MQ</div>
+        <div class="legend-chip"><span class="legend-box violet"></span>存储</div>
+        <div class="legend-chip"><span class="legend-box amber"></span>外部模型 / MCP / 配置</div>
+      </div>
+    </div>
+
+    <div class="section-title">开发流程（按实际迭代）</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">STEP 01</div><h4>骨架与分层</h4><p>api→application→domain←infrastructure，ArchUnit 约束</p></div>
+      <div class="step"><div class="step-num">STEP 02</div><h4>模型接入</h4><p>ChatModelPort 适配 SiliconFlow，thinking 降级</p></div>
+      <div class="step"><div class="step-num">STEP 03</div><h4>SSE / Agent Loop</h4><p>事件协议、工具循环、预算、用量结算</p></div>
+      <div class="step"><div class="step-num">STEP 04</div><h4>工具接入</h4><p>三类 MCP 传输 + 白名单裁剪 + 参数守卫</p></div>
+      <div class="step"><div class="step-num">STEP 05</div><h4>模式与提示词</h4><p>深度思考/搜索/出行/知识库，互斥与叠加</p></div>
+      <div class="step"><div class="step-num">STEP 06</div><h4>安全与额度</h4><p>JWT、密钥轮换、限流、Redis Lua 额度</p></div>
+      <div class="step"><div class="step-num">STEP 07</div><h4>知识库 RAG</h4><p>上传配额、MQ、混合检索、重排、引用</p></div>
+      <div class="step"><div class="step-num">STEP 08</div><h4>部署与打磨</h4><p>Compose + Nacos + 引导/移动端/引用展示</p></div>
+    </div>
+
+    <div class="section-title">分模块说明</div>
+    <div class="cards">
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>认证与安全</h3></div>
+        <ul>
+          <li>• 统一 access key 登录换 JWT；<code>MessageDigest.isEqual</code> 常量时间比较防时序侧信道</li>
+          <li>• 密钥在线轮换：只改 Redis 当前值，旧密钥立即 401，已发 JWT 不受影响</li>
+          <li>• SSE 是 ASYNC dispatch：安全过滤器需放行 ASYNC/ERROR</li>
+          <li>• 会话/文档所有读写按 <code>user_id</code> 过滤 + 归属二次校验</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>Agent Loop 与 SSE</h3></div>
+        <ul>
+          <li>• 循环：模型流式输出 → 工具调用 → 结果回填 → 再请求，直到无工具调用</li>
+          <li>• thinking / answer 双通道拆分；事件 <code>meta/delta/tool_*/citations/usage/done/error</code></li>
+          <li>• <code>ToolBudget</code> 单轮上限 26，防无限循环烧 token</li>
+          <li>• 结束时用 <code>[K1]</code> 正则回查，只推送真正被引用的来源</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>模式路由与提示词</h3></div>
+        <ul>
+          <li>• 知识库与智能出行互斥；深度思考、智能搜索可叠加</li>
+          <li>• 出行强约束：先调 <code>plan_itinerary</code>，价格只引用工具返回值，查不到写“未获取到实时报价”</li>
+          <li>• 车票去/返各 1 次、同产品详情 1 次、价格日历只查最终推荐</li>
+          <li>• 天气只承诺未来 5 天（含今天）</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot amber"></div><h3>工具平台（MCP / REST）</h3></div>
+        <ul>
+          <li>• 12306 用 SSE sidecar；百度地图用 Streamable HTTP；RollingGo 用 Bearer 远程 MCP</li>
+          <li>• <code>ToolCatalogAdapter</code> 统一包装为内部 AgentTool；按模式三层白名单裁剪</li>
+          <li>• <code>BaiduToolGuard</code> 校验参数；DeepSeek 搜索/抓取做 SSRF 防护与 3+3 预算</li>
+          <li>• 真实数据验证：车次、酒店房型价、门票价、天气路线</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot violet"></div><h3>额度体系</h3></div>
+        <ul>
+          <li>• Redis Lua 原子“预扣 + 结算”，并发下不超扣</li>
+          <li>• 额度按 Nacos 配置实时计算，不固化到用户；默认 100 万 token</li>
+          <li>• 白名单短路不限量；usage 优先 API 返回，失败按估算兜底</li>
+          <li>• 上传额度：单文件 10MB；非白名单累计 100MB</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>知识库（Java 侧）</h3></div>
+        <ul>
+          <li>• 上传 → 元数据 MySQL → 附件 S3 → RabbitMQ 任务（只传引用 + doc_id）</li>
+          <li>• 文档级分页历史（按最新事件排序）+ 单文档上传轨迹</li>
+          <li>• 召回结果组装 K1/K2 引用：文件名、页码、路径、片段、图片、重排分</li>
+          <li>• 内部调用带 token，Python 不可用则如实降级提示</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot cyan"></div><h3>RAG Worker（Python 侧）</h3></div>
+        <ul>
+          <li>• 消费 MQ：Pydantic 校验、手动 ack、DLQ + 延迟重试</li>
+          <li>• 页级探测路由 → 解析（双档）→ 图片 VLM 语义化 → 两段式切分 → Embedding 入库</li>
+          <li>• 检索：BM25 + 向量 RRF(k=60) → 30 候选 → bge-reranker 重排 → 阈值 0.1 → 最多 5 条</li>
+          <li>• 容错：Embedding 失败降级 BM25；重排失败保留 RRF 并标 <code>degraded</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot amber"></div><h3>部署与配置</h3></div>
+        <ul>
+          <li>• 11 容器 Compose 部署腾讯云，全部 healthcheck；Nginx 反代 + 80 端口</li>
+          <li>• Nacos 覆盖 jar 内 yml，改配置需重跑 <code>nacos-init</code> 发布</li>
+          <li>• jar 上传先写 <code>.upload</code> 再原子 mv，避免覆盖运行中文件</li>
+          <li>• 密钥/Token 只放 <code>.env</code>，不进代码、不进日志、不输出</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot rose"></div><h3>真实故障复盘（加分）</h3></div>
+        <ul>
+          <li>• 配置不生效 → Nacos 覆盖 jar yml；改 Nacos 文件 + 重发布</li>
+          <li>• 软删除“200 空转” → MyBatis-Plus 逻辑删除必须走 <code>delete()</code></li>
+          <li>• 云端酒店工具查不出 → 第三方 Token 过期 401，开关被关；换 Token 后恢复</li>
+          <li>• 召回不准 → 引入候选池 + rerank + 0.1 门限 + top5</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot cyan"></div><h3>Java / Python 边界（高频追问）</h3></div>
+        <ul>
+          <li>• Java 管事务、权限、编排、结算；Python 管解析、切分、向量化、重排</li>
+          <li>• 同步查询走内部 HTTP（token 鉴权），异步长任务走 MQ（幂等 + 死信）</li>
+          <li>• Python 无状态、read-only 容器，可水平扩容；业务真相源始终在 Java</li>
+          <li>• 换 Embedding 模型：按 <code>embed_model</code> 圈定范围全量重嵌入</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot slate"></div><h3>已知取舍 / 待补</h3></div>
+        <ul>
+          <li>• 演示定位：安全与运维按可演示标准简化，非生产级密钥管理</li>
+          <li>• 测试：后端 ArchUnit + ModeRouter + Splitter 共 14 个；rag-worker pytest 26 个</li>
+          <li>• 待补：SSE MockMvc、WireMock、Testcontainers、配额并发压测</li>
+          <li>• 一条历史 ArchUnit 违例（application 依赖 MQ publisher），正确做法是抽事件端口</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>一分钟陈述模板</h3></div>
+        <ul>
+          <li>• “Spring Boot 3 + Spring AI 的四层架构，端口适配器隔离模型/MCP/RAG”</li>
+          <li>• “SSE Agent Loop + 模式路由 + 工具预算 26 + 引用裁剪”</li>
+          <li>• “知识库 Java + Python 混合：MQ 解耦，BM25+向量 RRF 再重排”</li>
+          <li>• “Redis Lua 额度、Nacos 动态配置、Compose 上云，定位过 Token 401 等真实问题”</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="footer">smart-travel-agent • 2026-12 • Java 主栈 / Python RAG 辅助 • 全链路已在腾讯云真实验证</p>
+  </div>
+</body>
+</html>
