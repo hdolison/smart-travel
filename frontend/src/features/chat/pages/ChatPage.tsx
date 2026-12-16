@@ -1,17 +1,10 @@
-import {
-  BookOutlined,
-  DownOutlined,
-  MenuOutlined,
-  TeamOutlined,
-  UpOutlined,
-} from '@ant-design/icons'
+import { BookOutlined, MenuOutlined, TeamOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Tag, Tooltip, Tour } from 'antd'
 import type { TourProps } from 'antd'
-import dayjs from 'dayjs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../../../shared/api/http'
-import type { ChatMode, ConversationGroup, ConversationSummary, Quota, TripPlan } from '../../../shared/api/types'
+import type { ChatMode, ConversationGroup, ConversationSummary, Quota } from '../../../shared/api/types'
 import { KnowledgeDrawer } from '../../knowledge/components/KnowledgeDrawer'
 import { useAuthStore } from '../../../shared/store/auth'
 import { Disclaimer } from '../../../shared/ui/Disclaimer'
@@ -33,7 +26,6 @@ import { ChatMessage } from '../components/ChatMessage'
 import { Composer } from '../components/Composer'
 import { ModeBar } from '../components/ModeBar'
 import { Sidebar } from '../components/Sidebar'
-import { TripForm, buildTripPrompt } from '../components/TripForm'
 import { Welcome } from '../components/Welcome'
 import { fromDto, type UiMessage } from '../types'
 
@@ -97,7 +89,6 @@ export function ChatPage() {
   const [conversationId, setConversationId] = useState<number | null>(null)
   const [messages, setMessages] = useState<UiMessage[]>([])
   const [modes, setModes] = useState<ChatMode[]>([])
-  const [plan, setPlan] = useState<TripPlan>({})
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -107,16 +98,12 @@ export function ChatPage() {
   const [travelKitAvailable, setTravelKitAvailable] = useState<boolean | null>(null)
   const [tourOpen, setTourOpen] = useState(false)
   const [onboardingSeen, setOnboardingSeen] = useState<boolean | null>(null)
-  const [toolbarOpen, setToolbarOpen] = useState(true)
 
   const abortRef = useRef<AbortController | null>(null)
   const tourShownRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement | null>(null)
-  const inputRef = useRef('')
-  const autoDraftRef = useRef('')
 
   const updateInput = useCallback((value: string) => {
-    inputRef.current = value
     setInput(value)
   }, [])
 
@@ -158,12 +145,6 @@ export function ChatPage() {
     return () => window.clearTimeout(timer)
   }, [onboardingSeen])
 
-  useEffect(() => {
-    if (tourOpen) {
-      setToolbarOpen(true)
-    }
-  }, [tourOpen])
-
   const closeTour = () => {
     setTourOpen(false)
     setOnboardingSeen(true)
@@ -187,8 +168,6 @@ export function ChatPage() {
     setConversationId(null)
     setMessages([])
     setModes([])
-    setPlan({})
-    autoDraftRef.current = ''
     updateInput('')
     setSearchFallback(null)
     setTravelKitAvailable(null)
@@ -207,7 +186,6 @@ export function ChatPage() {
         setMessages(page.items.map(fromDto))
         const summary = conversations.find((item) => item.id === id)
         setModes(normalizeModes(summary?.modes ?? []))
-        setPlan({})
       } catch (ex) {
         toast.error(ex instanceof ApiError ? ex.message : '加载会话失败')
       }
@@ -327,37 +305,12 @@ export function ChatPage() {
     [toast],
   )
 
-  const handlePlanChange = useCallback(
-    (next: TripPlan) => {
-      setPlan(next)
-      const draft = buildTripPrompt(next)
-      if (!draft) {
-        return
-      }
-      if (inputRef.current.trim() === '' || inputRef.current === autoDraftRef.current) {
-        autoDraftRef.current = draft
-        updateInput(draft)
-      }
-    },
-    [updateInput],
-  )
-
   const handleSuggestion = (suggestion: {
     prompt: string
     modes: ChatMode[]
-    plan?: TripPlan
   }) => {
     setModes(normalizeModes(suggestion.modes))
     updateInput(suggestion.prompt)
-    autoDraftRef.current = suggestion.prompt
-    if (suggestion.plan) {
-      const start = dayjs().add(7, 'day')
-      setPlan({
-        ...suggestion.plan,
-        startDate: suggestion.plan.startDate ?? start.format('YYYY-MM-DD'),
-        endDate: suggestion.plan.endDate ?? start.add(2, 'day').format('YYYY-MM-DD'),
-      })
-    }
   }
 
   const send = async () => {
@@ -366,7 +319,6 @@ export function ChatPage() {
       return
     }
     const activeModes = normalizeModes(modes)
-    const activePlan = activeModes.some(isTravelMode) ? plan : null
     const assistantId = `live-${Date.now()}`
     const userMessage: UiMessage = {
       id: `user-${Date.now()}`,
@@ -390,7 +342,6 @@ export function ChatPage() {
     }
 
     setMessages((prev) => [...prev, userMessage, assistantMessage])
-    autoDraftRef.current = ''
     updateInput('')
     setStreaming(true)
     const controller = new AbortController()
@@ -402,7 +353,6 @@ export function ChatPage() {
           conversationId,
           modes: activeModes,
           message: text,
-          plan: activePlan,
         },
         controller.signal,
         {
@@ -630,7 +580,7 @@ export function ChatPage() {
     {
       title: '智能出行 · 行程规划',
       description:
-        '选择“智能出行”或“多助手协作”，填写出发地、目的地和日期，Agent 会自动规划逐日行程、交通与预算；信息不足时先追问澄清，想更细致可叠加深度思考、智能搜索。',
+        '选择“智能出行”或“多助手协作”，直接用自然语言描述出发地、目的地、日期、人数和偏好，Agent 会自动规划逐日行程、交通与预算；信息不足时先追问澄清，想更细致可叠加深度思考、智能搜索。',
       target: bySelector('.mode-bar'),
     },
     {
@@ -731,45 +681,26 @@ export function ChatPage() {
 
         <div className="chat-composer-area">
           <div className="composer-inner">
-            <div className="composer-toolbar-row">
-              <Button
-                type="text"
-                size="small"
-                className="toolbar-toggle"
-                icon={toolbarOpen ? <DownOutlined /> : <UpOutlined />}
-                onClick={() => setToolbarOpen((value) => !value)}
-                aria-label={toolbarOpen ? '收起工具栏' : '展开工具栏'}
-              >
-                {toolbarOpen ? '收起工具栏' : '展开工具栏'}
-              </Button>
-            </div>
             <ModeBar
               value={modes}
               onChange={setModes}
               knowledgeAvailable={knowledgeAvailable}
             />
-            {toolbarOpen && (
-              <>
-                {modes.includes('SMART_SEARCH') && searchFallback && (
-                  <Alert
-                    type="info"
-                    showIcon
-                    className="composer-alert"
-                    message="未配置联网搜索 Key，当前使用百度地点检索降级"
-                  />
-                )}
-                {modes.some(isTravelMode) && travelKitAvailable === false && (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    className="composer-alert"
-                    message="本地旅行数据暂不可用，景点数据可能降级为联网搜索"
-                  />
-                )}
-                {modes.some(isTravelMode) && (
-                  <TripForm value={plan} onChange={handlePlanChange} />
-                )}
-              </>
+            {modes.includes('SMART_SEARCH') && searchFallback && (
+              <Alert
+                type="info"
+                showIcon
+                className="composer-alert"
+                message="未配置联网搜索 Key，当前使用百度地点检索降级"
+              />
+            )}
+            {modes.some(isTravelMode) && travelKitAvailable === false && (
+              <Alert
+                type="warning"
+                showIcon
+                className="composer-alert"
+                message="本地旅行数据暂不可用，景点数据可能降级为联网搜索"
+              />
             )}
             <Composer
               value={input}

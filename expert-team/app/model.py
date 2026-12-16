@@ -19,7 +19,10 @@ class ModelProvider:
     def configured(self) -> bool:
         return bool(self._settings.siliconflow_api_key.strip())
 
-    def create(self, *, thinking: bool = False, streaming: bool = False) -> ChatOpenAI:
+    def create(self, *, thinking: bool = False, streaming: bool = False,
+               model: str | None = None, temperature: float | None = None,
+               max_tokens: int | None = None, timeout: float | None = None,
+               max_retries: int | None = None) -> ChatOpenAI:
         settings = self._settings
         if not self.configured:
             raise ModelNotConfigured("EXPERT_SILICONFLOW_API_KEY is not configured")
@@ -27,13 +30,13 @@ class ModelProvider:
         if not base_url.endswith("/v1"):
             base_url = base_url + "/v1"
         kwargs: dict[str, Any] = {
-            "model": settings.model,
+            "model": model or settings.model,
             "api_key": settings.siliconflow_api_key,
             "base_url": base_url,
-            "temperature": settings.temperature,
-            "max_tokens": settings.max_output_tokens,
-            "timeout": settings.http_timeout_seconds,
-            "max_retries": 1,
+            "temperature": settings.temperature if temperature is None else temperature,
+            "max_tokens": max_tokens or settings.max_output_tokens,
+            "timeout": settings.http_timeout_seconds if timeout is None else timeout,
+            "max_retries": 1 if max_retries is None else max_retries,
         }
         if streaming:
             kwargs["streaming"] = True

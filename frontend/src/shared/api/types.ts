@@ -74,22 +74,10 @@ export interface MessageDto {
   createdAt: string
 }
 
-export interface TripPlan {
-  departureCity?: string
-  city?: string
-  startDate?: string
-  endDate?: string
-  travelers?: number
-  budget?: string
-  pace?: string
-  interests?: string[]
-}
-
 export interface ChatRequestBody {
   conversationId?: number | null
   modes: ChatMode[]
   message: string
-  plan?: TripPlan | null
 }
 
 export interface ProblemDetail {

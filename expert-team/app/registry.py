@@ -43,10 +43,12 @@ class _Counter:
 
 
 class ToolRegistry:
-    def __init__(self, settings: Settings, specs: Iterable[ToolSpec], sink: EventSink) -> None:
+    def __init__(self, settings: Settings, specs: Iterable[ToolSpec], sink: EventSink,
+                 compressor: Any | None = None) -> None:
         self._settings = settings
         self._sink = sink
         self._specs = {spec.name: spec for spec in specs}
+        self._compressor = compressor
         self._total = _Counter(settings.max_tool_calls)
         self._search = _Counter(settings.max_search_calls)
         self._fetch = _Counter(settings.max_fetch_calls)
@@ -134,7 +136,20 @@ class ToolRegistry:
             result = await asyncio.wait_for(spec.call(args), timeout=timeout)
             ok = True
             text = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
-            return truncate_result(redact_text(text), self._settings.tool_result_max_chars)
+            text = redact_text(text)
+            limit = self._settings.tool_result_max_chars
+            if len(text) > limit and self._compressor is not None:
+                try:
+                    compressed = await self._compressor.compress(spec.name, text)
+                    if compressed and len(compressed) < len(text):
+                        log.info("tool %s result compressed: %d -> %d chars",
+                                 spec.name, len(text), len(compressed))
+                        return compressed
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # noqa: BLE001 - compression failure falls back to truncation
+                    log.warning("tool %s result compression failed: %s", spec.name, type(exc).__name__)
+            return truncate_result(text, limit)
         except ToolInputError as exc:
             return error_json(str(exc))
         except ToolUpstreamError as exc:

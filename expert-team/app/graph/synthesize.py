@@ -3,8 +3,20 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from ..contracts import ExpertRequest, ExpertResult, HistoryMessage
+from ..domain.city_transport import is_city_transport_request
+from ..domain.history import recent_complete_history
 from ..domain.prompts import BUTLER_SYNTHESIS_GUIDE
 from ..experts.definitions import EXPERT_DEFS
+
+
+def _is_complete_trip(request: ExpertRequest) -> bool:
+    trip = request.trip
+    return bool(
+        trip is not None
+        and (trip.city or "").strip()
+        and (trip.start_date or "").strip()
+        and (trip.end_date or "").strip()
+    )
 
 
 def _trip_line(request: ExpertRequest) -> str:
@@ -68,7 +80,7 @@ def build_synthesis_messages(request: ExpertRequest, results: list[dict[str, Any
     system = request.system_prompt.strip()
     system = (system + "\n\n" + BUTLER_SYNTHESIS_GUIDE).strip()
     messages: list[Any] = [SystemMessage(content=system)]
-    recent = history[-max_history:] if max_history > 0 else history
+    recent = recent_complete_history(history, max_history)
     for item in recent:
         if item.role == "assistant":
             messages.append(AIMessage(content=item.content))
@@ -78,6 +90,23 @@ def build_synthesis_messages(request: ExpertRequest, results: list[dict[str, Any
     trip = _trip_line(request)
     if trip:
         user_parts.append(f"[出行条件] {trip}")
+    city_transport = is_city_transport_request(
+        request.user_message or "", request.history,
+    )
+    if city_transport:
+        user_parts.append(
+            "[本轮任务] 用户已确认单独规划市内交通：只汇总地图助手的市内公共交通结果，"
+            "按天列出每天的主要公共交通路线（公交/地铁线路、上下车站、换乘、距离与耗时），不要逐个景点罗列细节；"
+            "只总结实际查询到的路线，用户只指定某一段时只总结该段，不要按行程日期补列未查询的日期；"
+            "只输出市内公共交通方案，不要给出步行或打车方案，"
+            "不要输出天气、实时价格参考、车票、酒店、门票或预算小节，"
+            "不要声称查询或安排其他助手，也不要重新输出完整行程方案。"
+        )
+    elif _is_complete_trip(request):
+        user_parts.append(
+            "[本轮约束] 这是完整行程方案汇总：本轮不要规划或输出市内景点之间的交通路线，"
+            "也不要自行询问市内交通；系统会在回答末尾追加确认提示。"
+        )
     user_parts.append(render_expert_results(results, pending, unavailable))
     user_parts.append(
         "请基于以上助手结果与历史对话生成最终回答；不要声称查过未执行的助手。"

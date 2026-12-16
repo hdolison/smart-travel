@@ -35,3 +35,8 @@ Thumbs.db
 deploy/app/*.jar
 deploy/data/
 deploy/logs/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/

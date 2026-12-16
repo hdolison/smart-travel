@@ -8,6 +8,11 @@ from langgraph.graph import END, START, StateGraph
 
 from ..config import Settings
 from ..contracts import ExpertRequest, ExpertResult, UsageTracker
+from ..domain.city_transport import (
+    CITY_TRANSPORT_OFFER,
+    CITY_TRANSPORT_OFFER_MARKER,
+    is_city_transport_request,
+)
 from ..experts.definitions import EXPERT_DEFS, available_experts
 from ..experts.runner import resolve_expert_timeout, run_expert
 from ..model import (
@@ -105,7 +110,7 @@ class TeamGraph:
             tracker,
             self._settings.plan_timeout_seconds,
         )
-        if decision.trip is not None and request.trip is not None:
+        if decision.trip is not None:
             request = request.model_copy(update={"trip": decision.trip})
         if decision.clarifying:
             question = decision.reason or (
@@ -423,6 +428,16 @@ class TeamGraph:
             prompt_est = estimate_tokens(message_texts(messages))
             completion_est = estimate_tokens(answer)
             tracker.add(prompt_est, completion_est, 0, prompt_est + completion_est, estimated=True)
+        city_transport = is_city_transport_request(
+            request.user_message or "", request.history,
+        )
+        if (
+            is_complete_trip(request.trip)
+            and not city_transport
+            and any(result.get("expert") == "itinerary" for result in results)
+            and CITY_TRANSPORT_OFFER_MARKER not in answer
+        ):
+            self._sink.emit("delta", {"channel": "answer", "text": CITY_TRANSPORT_OFFER})
         return {}
 
     def build(self) -> Any:

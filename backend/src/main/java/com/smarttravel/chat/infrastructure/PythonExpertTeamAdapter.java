@@ -2,7 +2,6 @@ package com.smarttravel.chat.infrastructure;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.smarttravel.chat.api.TripPlan;
 import com.smarttravel.chat.domain.ChatEvent;
 import com.smarttravel.chat.domain.ChatEventSink;
 import com.smarttravel.chat.domain.ChatMessageView;
@@ -310,7 +309,7 @@ public class PythonExpertTeamAdapter implements ExpertTeamPort {
                 .toList();
         return new InternalRequest(command.requestId(), command.traceId(), command.userId(),
                 command.model(), command.thinking(), command.searchEnabled(),
-                command.systemPrompt(), command.userMessage(), command.trip(), history,
+                command.systemPrompt(), command.userMessage(), history,
                 command.deadlineSeconds());
     }
 
@@ -340,7 +339,7 @@ public class PythonExpertTeamAdapter implements ExpertTeamPort {
 
     private record InternalRequest(String requestId, String traceId, String userId, String model,
                                    boolean thinking, boolean searchEnabled, String systemPrompt,
-                                   String userMessage, TripPlan trip, List<HistoryMessage> history,
+                                   String userMessage, List<HistoryMessage> history,
                                    int deadlineSeconds) {
     }
 

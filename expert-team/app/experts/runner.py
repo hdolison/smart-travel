@@ -6,6 +6,12 @@ from typing import Any, Callable
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from ..contracts import ExpertRequest, ExpertResult, UsageTracker
+from ..domain.city_transport import (
+    extract_itinerary_plan,
+    is_city_transport_request,
+    last_assistant_content,
+)
+from ..domain.prompts import MAP_CITY_TRANSPORT_PROMPT
 from ..domain.travel_dates import single_trip_context
 from ..model import (
     chunk_reasoning_text,
@@ -18,7 +24,18 @@ from .definitions import EXPERT_DEFS, ExpertDef, available_experts
 
 MAX_CONTEXT_CHARS = 6000
 MAX_PRIOR_CHARS = 3000
+CITY_TRANSPORT_PREVIOUS_MAX_CHARS = 4000
 DeltaCallback = Callable[[str, str], None]
+
+
+def _is_complete_trip(request: ExpertRequest) -> bool:
+    trip = request.trip
+    return bool(
+        trip is not None
+        and (trip.city or "").strip()
+        and (trip.start_date or "").strip()
+        and (trip.end_date or "").strip()
+    )
 
 
 @dataclass
@@ -64,7 +81,35 @@ def build_expert_messages(definition: ExpertDef, task: str, request: ExpertReque
             "【单程约束】用户已确认单程出行：只调用一次 get_tickets 查询去程车票，"
             "禁止查询返程车票，也不要推荐返程车次。"
         )
-    system = definition.system_prompt
+    city_transport = definition.id == "map" and is_city_transport_request(
+        request.user_message or "", request.history,
+    )
+    destination = (request.trip.city or "").strip() if request.trip and request.trip.city else ""
+    if definition.id == "map" and destination:
+        context_parts.append(
+            f"【目的地约束】天气与市内路线一律以目的地 {destination} 为准；"
+            f"市内路线的 origin/destination 必须是 {destination} 市内地点，"
+            "出发城市仅作背景，禁止作为市内路线 origin。"
+        )
+    if definition.id == "map" and not city_transport and _is_complete_trip(request):
+        context_parts.append(
+            "【天气任务约束】完整行程汇总阶段只查询目的地天气，只调用 map_geocode + map_weather；"
+            "禁止调用 map_directions 规划市内路线或景点间交通。"
+        )
+    if city_transport:
+        previous = extract_itinerary_plan(
+            last_assistant_content(request.history),
+            CITY_TRANSPORT_PREVIOUS_MAX_CHARS,
+        )
+        if previous:
+            context_parts.append(f"【上一轮行程方案】\n{previous}")
+        context_parts.append(
+            "【市内交通专项】本轮按天做目的地市内公共交通规划：map_directions 只能使用 model=transit，"
+            "每天最多调用 1 次查询当天主要公交/地铁路线，禁止查询 walking/driving/riding 等其他方式；"
+            "起终点只使用上一轮行程方案中的目的地市内景点全名；"
+            "不要重新规划完整行程，不要查询车票、酒店、门票、天气或搜索。"
+        )
+    system = MAP_CITY_TRANSPORT_PROMPT if city_transport else definition.system_prompt
     if context_parts:
         system = system + "\n\n" + "\n\n".join(context_parts)
     user = (
@@ -166,9 +211,14 @@ async def run_expert(definition: ExpertDef, task: str, request: ExpertRequest,
                            ok=True, status="ok")
 
 
+LONG_RUNNING_EXPERTS = {"itinerary", "hotel", "ticket"}
+
+
 def resolve_expert_timeout(settings: Any, definition: ExpertDef) -> float:
     if definition.timeout_kind == "search":
         return settings.search_expert_timeout_seconds
+    if definition.id in LONG_RUNNING_EXPERTS:
+        return settings.long_expert_timeout_seconds
     return settings.expert_timeout_seconds
 
 

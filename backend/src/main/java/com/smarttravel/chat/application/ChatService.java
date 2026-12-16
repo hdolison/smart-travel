@@ -5,7 +5,6 @@ import com.knuddels.jtokkit.Encodings;
 import com.knuddels.jtokkit.api.Encoding;
 import com.knuddels.jtokkit.api.EncodingType;
 import com.smarttravel.chat.api.ChatRequest;
-import com.smarttravel.chat.api.TripPlan;
 import com.smarttravel.chat.domain.AgentTool;
 import com.smarttravel.chat.domain.ChatEvent;
 import com.smarttravel.chat.domain.ChatEventSink;
@@ -34,9 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
-import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +50,6 @@ public class ChatService {
 
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
     private static final long SSE_TIMEOUT_MS = 300_000L;
-    private static final int HISTORY_TOKEN_BUDGET = 6_000;
     private static final int MAX_AGENT_TEXT_CHARS = 16_000;
     private static final Encoding TOKEN_ENCODING =
             Encodings.newDefaultEncodingRegistry().getEncoding(EncodingType.CL100K_BASE);
@@ -106,16 +102,14 @@ public class ChatService {
         try {
             if (request.conversationId() == null) {
                 ConversationRecord conversation = conversationService.create(userId,
-                        buildTitle(plan, request), modeNames(plan),
-                        request.plan() == null ? null : request.plan().city(),
-                        request.plan() == null ? null : request.plan().startDate(),
-                        request.plan() == null ? null : request.plan().endDate());
+                        buildTitle(request), modeNames(plan), null, null, null);
                 conversationId = conversation.id();
                 history = List.of();
             } else {
                 conversationId = request.conversationId();
                 conversationService.requireOwned(conversationId, userId);
-                history = historyViews(conversationService.recentMessages(conversationId, userId, 20));
+                history = ConversationHistorySelector.select(conversationService.recentMessages(
+                        conversationId, userId, ConversationHistorySelector.CANDIDATE_LIMIT));
             }
             conversationService.append(userId, conversationId, request.message(), null, "user",
                     modeNames(plan), null, 0, "OK");
@@ -134,7 +128,7 @@ public class ChatService {
         });
         emitter.onError(error -> cancelled.set(true));
 
-        String modelMessage = modelMessage(plan, request);
+        String modelMessage = request.message();
         Long assistantId = assistant.id();
         Thread.startVirtualThread(() -> run(userId, requestId, traceId, conversationId, assistantId,
                 plan, request, history, modelMessage, emitter, cancelled));
@@ -159,7 +153,7 @@ public class ChatService {
                 ExpertTeamPort.ExpertTeamCommand command = new ExpertTeamPort.ExpertTeamCommand(
                         requestId, traceId, userId, plan.model(), plan.thinking(),
                         plan.modes().contains(ChatMode.SMART_SEARCH), plan.systemPrompt(),
-                        modelMessage, request.plan(), history,
+                        modelMessage, history,
                         properties.getExpertTeam().getDeadlineSeconds());
                 try {
                     expertTeamPort.stream(command, sink);
@@ -329,79 +323,13 @@ public class ChatService {
                 snapshot.unlimited());
     }
 
-    private List<ChatMessageView> historyViews(List<MessageRecord> messages) {
-        List<ChatMessageView> selected = new ArrayList<>();
-        int used = 0;
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            MessageRecord message = messages.get(i);
-            if (message.content() == null || message.content().isBlank()) {
-                continue;
-            }
-            int tokens = estimate(message.content());
-            if (!selected.isEmpty() && used + tokens > HISTORY_TOKEN_BUDGET) {
-                break;
-            }
-            selected.add(new ChatMessageView(message.role(), message.content()));
-            used += tokens;
-        }
-        Collections.reverse(selected);
-        return selected;
-    }
-
-    private static String modelMessage(ModePlan plan, ChatRequest request) {
-        String message = request.message();
-        if (!isTravelMode(plan) || request.plan() == null) {
-            return message;
-        }
-        TripPlan trip = request.plan();
-        StringBuilder context = new StringBuilder("\n\n[出行条件]");
-        append(context, "出发城市", trip.departureCity());
-        append(context, "城市", trip.city());
-        append(context, "开始日期", trip.startDate());
-        append(context, "结束日期", trip.endDate());
-        append(context, "人数", trip.travelers());
-        append(context, "预算", trip.budget());
-        append(context, "节奏", trip.pace());
-        if (trip.interests() != null && !trip.interests().isEmpty()) {
-            append(context, "兴趣", String.join("、", trip.interests()));
-        }
-        return message + context;
-    }
-
-    private static String buildTitle(ModePlan plan, ChatRequest request) {
-        TripPlan trip = request.plan();
-        if (isTravelMode(plan) && trip != null
-                && trip.city() != null && !trip.city().isBlank()) {
-            StringBuilder title = new StringBuilder(trip.city().trim());
-            if (trip.startDate() != null && trip.endDate() != null) {
-                title.append(' ').append(trip.startDate()).append('~').append(trip.endDate());
-            } else if (trip.startDate() != null) {
-                title.append(' ').append(trip.startDate());
-            }
-            return title.toString();
-        }
+    private static String buildTitle(ChatRequest request) {
         String normalized = request.message().replaceAll("\\s+", " ").trim();
         return normalized.length() <= 30 ? normalized : normalized.substring(0, 30);
     }
 
-    private static boolean isTravelMode(ModePlan plan) {
-        return plan.modes().contains(ChatMode.SMART_TRAVEL)
-                || plan.modes().contains(ChatMode.EXPERT_TEAM);
-    }
-
     private static List<String> modeNames(ModePlan plan) {
         return plan.modes().stream().map(Enum::name).toList();
-    }
-
-    private static void append(StringBuilder builder, String label, Object value) {
-        if (value == null || value instanceof String text && text.isBlank()) {
-            return;
-        }
-        if (value instanceof LocalDate date) {
-            builder.append("\n").append(label).append("：").append(date);
-        } else {
-            builder.append("\n").append(label).append("：").append(value);
-        }
     }
 
     private static int estimate(String text) {

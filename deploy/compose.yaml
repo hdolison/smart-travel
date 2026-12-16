@@ -27,6 +27,7 @@ x-expert-env: &expert-env
   EXPERT_SILICONFLOW_BASE_URL: ${SILICONFLOW_BASE_URL:-https://api.siliconflow.cn}
   EXPERT_SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:-}
   EXPERT_MODEL: ${LLM_MODEL:-deepseek-ai/DeepSeek-V4.1-Flash}
+  EXPERT_COMPRESS_MODEL: ${COMPRESS_MODEL:-Qwen/Qwen2.5-7B-Instruct}
   EXPERT_TRAIN_MCP_URL: http://train-mcp:8080
   EXPERT_BAIDU_MCP_URL: ${BAIDU_MCP_URL:-https://mcp.map.baidu.com}
   EXPERT_BAIDU_MAP_AK: ${BAIDU_MAP_AK:-}

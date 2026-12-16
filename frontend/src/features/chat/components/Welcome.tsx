@@ -1,12 +1,11 @@
 import { CompassOutlined, EnvironmentOutlined, GlobalOutlined, TeamOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import type { ReactNode } from 'react'
-import type { ChatMode, TripPlan } from '../../../shared/api/types'
+import type { ChatMode } from '../../../shared/api/types'
 
 interface Suggestion {
   title: string
   prompt: string
   modes: ChatMode[]
-  plan?: TripPlan
   icon: ReactNode
 }
 
@@ -15,14 +14,12 @@ const SUGGESTIONS: Suggestion[] = [
     title: '杭州三天亲子游',
     prompt: '帮我规划杭州三天亲子行程，节奏轻松，想看自然风光和博物馆',
     modes: ['SMART_TRAVEL', 'SMART_SEARCH'],
-    plan: { city: '杭州', travelers: 2, budget: 'moderate', pace: 'relaxed', interests: ['亲子', '自然风光'] },
     icon: <EnvironmentOutlined />,
   },
   {
     title: '北京周末路线',
     prompt: '北京周末两天怎么安排？想去经典景点，顺便查一下天气和交通',
     modes: ['SMART_TRAVEL'],
-    plan: { city: '北京', travelers: 1, budget: 'moderate', pace: 'balanced' },
     icon: <CompassOutlined />,
   },
   {
@@ -35,14 +32,6 @@ const SUGGESTIONS: Suggestion[] = [
     title: '长沙三日游 · 多助手',
     prompt: '高铁从广州出发去长沙玩三天，帮我规划行程并查往返高铁、酒店和门票，预算 3000 元',
     modes: ['EXPERT_TEAM'],
-    plan: {
-      departureCity: '广州',
-      city: '长沙',
-      travelers: 2,
-      budget: 'moderate',
-      pace: 'balanced',
-      interests: ['亲子'],
-    },
     icon: <TeamOutlined />,
   },
   {
@@ -54,7 +43,7 @@ const SUGGESTIONS: Suggestion[] = [
 ]
 
 interface Props {
-  onPick: (suggestion: { prompt: string; modes: ChatMode[]; plan?: TripPlan }) => void
+  onPick: (suggestion: { prompt: string; modes: ChatMode[] }) => void
 }
 
 export function Welcome({ onPick }: Props) {
@@ -74,7 +63,7 @@ export function Welcome({ onPick }: Props) {
             type="button"
             className="suggestion-card"
             onClick={() =>
-              onPick({ prompt: suggestion.prompt, modes: suggestion.modes, plan: suggestion.plan })
+              onPick({ prompt: suggestion.prompt, modes: suggestion.modes })
             }
           >
             <span className="suggestion-icon">{suggestion.icon}</span>

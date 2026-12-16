@@ -15,6 +15,7 @@ from .model import ModelProvider
 from .registry import ToolRegistry
 from .sse import QueueSink
 from .tools.catalog import ToolCatalog, load_catalog
+from .tools.compress import ToolResultCompressor
 from .tools.guards import redact_text
 
 log = logging.getLogger(__name__)
@@ -24,7 +25,9 @@ def build_streaming_response(settings: Settings, request: ExpertRequest,
                              catalog: ToolCatalog, model_provider: Any,
                              runner: Callable[..., Any]) -> StreamingResponse:
     sink = QueueSink()
-    registry = ToolRegistry(settings, catalog.specs.values(), sink)
+    compressor = (ToolResultCompressor(settings, model_provider)
+                  if settings.tool_compress_enabled else None)
+    registry = ToolRegistry(settings, catalog.specs.values(), sink, compressor=compressor)
     deps = TeamDependencies(
         settings=settings,
         sink=sink,

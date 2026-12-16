@@ -1,6 +1,5 @@
 package com.smarttravel.chat.domain.port;
 
-import com.smarttravel.chat.api.TripPlan;
 import com.smarttravel.chat.domain.ChatEventSink;
 import com.smarttravel.chat.domain.ChatMessageView;
 
@@ -14,7 +13,7 @@ public interface ExpertTeamPort {
 
     record ExpertTeamCommand(String requestId, String traceId, String userId, String model,
                              boolean thinking, boolean searchEnabled, String systemPrompt,
-                             String userMessage, TripPlan trip, List<ChatMessageView> history,
+                             String userMessage, List<ChatMessageView> history,
                              int deadlineSeconds) {
     }
 

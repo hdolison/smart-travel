@@ -317,9 +317,21 @@ def test_cancun_three_day_full_chain_fake():
     human_text = synth_messages[-1].content
     assert "各助手查询结果" in human_text
     assert "岳麓山" in human_text
+    assert "[本轮约束]" in human_text
+    assert "不要规划或输出市内景点之间的交通路线" in human_text
     assert NO_LIVE_QUOTE in human_text
     assert NO_SPECIFIC_QUOTE in human_text
     assert "https://example.com/a" in human_text
+
+    # main plan map task is weather only; city transport waits for user confirmation
+    map_start = next(d for d in sink.of("agent_start") if d["agent"] == "map")
+    assert "查询目的地 长沙 的天气" in map_start["task"]
+    assert "不规划市内路线" in map_start["task"]
+    assert "禁止调用 map_directions" in map_start["task"]
+    map_system = sub_model.models["map"].stream_messages[0].content
+    assert "【天气任务约束】" in map_system
+    assert "禁止调用 map_directions" in map_system
+    assert not any(name == "map_directions" for name, _ in calls)
 
     # streamed deltas: thinking then answer chunks
     deltas = sink.of("delta")
@@ -328,6 +340,8 @@ def test_cancun_three_day_full_chain_fake():
     assert thinking == "先核对助手结果"
     assert PRICE_SECTION in answer
     assert NO_LIVE_QUOTE in answer
+    assert "是否需要继续为您规划市内交通" in answer
+    assert "需要规划市内交通" in answer
 
     # usage = 16 expert/planner calls * (100,10) + synth (1000,200,30)
     usage = sink.of("usage")

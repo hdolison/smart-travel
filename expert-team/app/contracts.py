@@ -1,7 +1,8 @@
 from dataclasses import dataclass, field
+import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class HistoryMessage(BaseModel):
@@ -22,6 +23,25 @@ class TripPlan(BaseModel):
     budget: str | None = None
     pace: str | None = None
     interests: list[str] = Field(default_factory=list)
+
+    @field_validator("travelers", mode="before")
+    @classmethod
+    def _coerce_travelers(cls, value: object) -> object:
+        if isinstance(value, str):
+            match = re.search(r"\d+", value)
+            return int(match.group()) if match else None
+        return value
+
+    @field_validator("interests", mode="before")
+    @classmethod
+    def _coerce_interests(cls, value: object) -> list[str]:
+        if value is None:
+            return []
+        if isinstance(value, str):
+            return [value.strip()] if value.strip() else []
+        if isinstance(value, (list, tuple)):
+            return [str(item).strip() for item in value if str(item).strip()]
+        return []
 
 
 class ExpertRequest(BaseModel):
@@ -51,6 +71,7 @@ class DispatchTask(BaseModel):
 class DispatchPlan(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
+    trip: TripPlan | None = None
     tasks: list[DispatchTask] = Field(default_factory=list)
     rejected: bool = False
     reason: str = ""

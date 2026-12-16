@@ -60,6 +60,28 @@ def test_dispatch_plan_validation():
     assert empty.tasks == []
 
 
+def test_dispatch_plan_parses_extracted_trip_with_lenient_fields():
+    plan = DispatchPlan.model_validate({
+        "trip": {
+            "departureCity": "广州",
+            "city": "长沙",
+            "startDate": "2026-12-20",
+            "endDate": "2026-12-22",
+            "travelers": "2人",
+            "budget": "适中",
+            "pace": "轻松",
+            "interests": None,
+        },
+        "tasks": [],
+    })
+    assert plan.trip is not None
+    assert plan.trip.departure_city == "广州"
+    assert plan.trip.city == "长沙"
+    assert plan.trip.travelers == 2
+    assert plan.trip.budget == "适中"
+    assert plan.trip.interests == []
+
+
 def test_usage_tracker_aggregates_api_usage():
     tracker = UsageTracker()
     tracker.add(100, 20, 5, 120)

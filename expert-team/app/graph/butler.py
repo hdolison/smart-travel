@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
 import json
 import logging
 import re
@@ -8,6 +9,12 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ..contracts import DispatchPlan, DispatchTask, ExpertRequest, TripPlan, UsageTracker
+from ..domain.city_transport import (
+    extract_itinerary_plan,
+    is_city_transport_request,
+    last_assistant_content,
+)
+from ..domain.history import clip_text, complete_turns
 from ..domain.prompts import BUTLER_PLAN_PROMPT
 from ..domain.travel_dates import (
     apply_single_trip_days,
@@ -22,9 +29,9 @@ from ..model import message_text, record_response_usage
 log = logging.getLogger(__name__)
 
 EXPERT_SUMMARIES = {
-    "itinerary": "china-travel-kit 行程草案、景点样本、住宿区域与行前准备（完整行程必选，依赖天气结果）",
+    "itinerary": "china-travel-kit 行程草案、景点样本、住宿区域与行前准备（依赖天气结果）",
     "transport": "12306 车票：城市车站编码、去程/返程余票与票价",
-    "map": "百度地图：地理编码、未来 5 天天气、路线规划、路况",
+    "map": "百度地图：目的地地理编码与未来 5 天天气；完整行程阶段仅查天气，用户确认后单独规划市内交通",
     "hotel": "RollingGo 酒店搜索与详情（实时房价，依赖行程草案）",
     "ticket": "RollingGo 景点门票产品、详情与价格日历（依赖行程草案）",
     "search": "DeepSeek 联网搜索与网页读取（补充最新公开信息）",
@@ -88,6 +95,29 @@ def _task_text(expert_id: str, request: ExpertRequest) -> str:
     label = EXPERT_DEFS[expert_id].label if expert_id in EXPERT_DEFS else expert_id
     trip = _trip_text(request.trip)
     base = request.user_message.strip() or "请根据用户问题完成查询"
+    city = (request.trip.city or "").strip() if request.trip and request.trip.city else ""
+    city_transport = is_city_transport_request(request.user_message or "", request.history)
+    if expert_id == "map" and city_transport:
+        detail = f"；出行条件：{trip}" if trip else ""
+        return (
+            f"【{label}】单独规划市内交通：根据上一轮行程按天规划目的地"
+            f"{f' {city} ' if city else ''}市内公共交通，每天最多查询 1 次当天主要路线，"
+            f"只使用 model=transit 查询公交/地铁方案，禁止查询 walking/driving/riding 等其他方式，"
+            f"同一路段不要重复查询，不要逐个景点逐段查询"
+            f"（起终点必须是目的地市内景点全名，禁止使用出发城市作为起点；"
+            f"只做市内交通规划，不要重新规划完整行程{detail}）。用户问题：{base}"
+        )
+    if expert_id == "map" and city:
+        detail = f"；出行条件：{trip}" if trip else ""
+        if is_complete_trip(request.trip) and not city_transport:
+            return (
+                f"【{label}】查询目的地 {city} 的天气"
+                f"（本轮不规划市内路线，禁止调用 map_directions{detail}）。用户问题：{base}"
+            )
+        return (
+            f"【{label}】查询目的地 {city} 的天气与路线"
+            f"（路线起终点必须是 {city} 市内地点，出发城市仅作背景{detail}）。用户问题：{base}"
+        )
     if trip:
         return f"【{label}】结合出行条件（{trip}）完成：{base}"
     return f"【{label}】完成：{base}"
@@ -98,6 +128,130 @@ SINGLE_TRIP_DAYS_QUESTION = (
     "好的，已按单程出行处理（只查询去程车票，不查询返程车票）。"
     "请问您计划单程游玩几天？确认天数后我再为您安排行程和去程车票。"
 )
+
+_SHANGHAI_TZ = timezone(timedelta(hours=8))
+_WEEKDAYS = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+HISTORY_BRIEF_TURNS = 3
+HISTORY_MESSAGE_MAX_CHARS = 500
+CITY_TRANSPORT_PREVIOUS_MAX_CHARS = 4000
+
+_BUDGET_ALIASES = {
+    "budget": "budget", "economic": "budget", "economy": "budget", "cheap": "budget", "low": "budget",
+    "moderate": "moderate", "mid": "moderate", "medium": "moderate", "standard": "moderate",
+    "comfortable": "comfortable", "comfort": "comfortable", "premium": "comfortable",
+    "high": "comfortable", "luxury": "comfortable",
+}
+_PACE_ALIASES = {
+    "relaxed": "relaxed", "slow": "relaxed", "easy": "relaxed", "chill": "relaxed",
+    "balanced": "balanced", "moderate": "balanced", "normal": "balanced", "standard": "balanced",
+    "full": "full", "packed": "full", "intense": "full", "tight": "full",
+}
+
+
+def _today_text() -> str:
+    now = datetime.now(_SHANGHAI_TZ)
+    return f"[当前日期] {now.date().isoformat()}（{_WEEKDAYS[now.weekday()]}，Asia/Shanghai）"
+
+
+def _history_brief(history: list[Any] | None, itinerary_only: bool = False) -> str:
+    turns = complete_turns(history)[-HISTORY_BRIEF_TURNS:]
+    if not turns:
+        return ""
+    lines = ["[最近对话]"]
+    for user, assistant in turns:
+        assistant_text = assistant.content
+        if itinerary_only:
+            assistant_text = extract_itinerary_plan(assistant_text, HISTORY_MESSAGE_MAX_CHARS)
+        else:
+            assistant_text = clip_text(assistant_text, HISTORY_MESSAGE_MAX_CHARS)
+        lines.append(f"用户：{clip_text(user.content, HISTORY_MESSAGE_MAX_CHARS)}")
+        lines.append(f"助手：{assistant_text}")
+    lines.append("[/最近对话]")
+    return "\n".join(lines)
+
+
+def _clean_text(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    return text or None
+
+
+def _normalize_budget(value: Any) -> str | None:
+    text = _clean_text(value)
+    if not text:
+        return None
+    lowered = text.lower()
+    if lowered in _BUDGET_ALIASES:
+        return _BUDGET_ALIASES[lowered]
+    if any(word in text for word in ("经济", "省钱", "穷游", "低预算", "预算有限")):
+        return "budget"
+    if any(word in text for word in ("舒适", "品质", "高端", "豪华", "轻奢", "高档")):
+        return "comfortable"
+    if any(word in text for word in ("适中", "中等", "常规")):
+        return "moderate"
+    return lowered
+
+
+def _normalize_pace(value: Any) -> str | None:
+    text = _clean_text(value)
+    if not text:
+        return None
+    lowered = text.lower()
+    if lowered in _PACE_ALIASES:
+        return _PACE_ALIASES[lowered]
+    if any(word in text for word in ("轻松", "休闲", "慢节奏", "松弛")):
+        return "relaxed"
+    if any(word in text for word in ("紧凑", "充实", "特种兵", "高强度")):
+        return "full"
+    if any(word in text for word in ("适中", "均衡", "正常")):
+        return "balanced"
+    return lowered
+
+
+def _clean_trip(trip: TripPlan | None) -> TripPlan | None:
+    if trip is None:
+        return None
+    travelers = trip.travelers if isinstance(trip.travelers, int) and trip.travelers > 0 else None
+    interests: list[str] = []
+    for item in trip.interests or []:
+        text = str(item).strip()
+        if text and text not in interests:
+            interests.append(text)
+    cleaned = TripPlan(
+        departure_city=_clean_text(trip.departure_city),
+        city=_clean_text(trip.city),
+        start_date=_clean_text(trip.start_date),
+        end_date=_clean_text(trip.end_date),
+        travelers=travelers,
+        budget=_normalize_budget(trip.budget),
+        pace=_normalize_pace(trip.pace),
+        interests=interests[:8],
+    )
+    if not any((
+        cleaned.departure_city, cleaned.city, cleaned.start_date, cleaned.end_date,
+        cleaned.travelers, cleaned.budget, cleaned.pace, cleaned.interests,
+    )):
+        return None
+    return cleaned
+
+
+def _merge_trip(base: TripPlan | None, extracted: TripPlan | None) -> TripPlan | None:
+    cleaned = _clean_trip(extracted)
+    if base is None:
+        return cleaned
+    if cleaned is None:
+        return base
+    updates: dict[str, Any] = {}
+    for name in ("departure_city", "city", "start_date", "end_date", "budget", "pace"):
+        value = getattr(cleaned, name)
+        if value:
+            updates[name] = value
+    if cleaned.travelers:
+        updates["travelers"] = cleaned.travelers
+    if cleaned.interests:
+        updates["interests"] = cleaned.interests
+    return base.model_copy(update=updates) if updates else base
 
 
 def _single_trip_mode(request: ExpertRequest) -> bool:
@@ -180,6 +334,10 @@ def resolve_dependencies(tasks: list[DispatchTask]) -> list[DispatchTask]:
 def heuristic_plan(request: ExpertRequest, available: list[str]) -> list[DispatchTask]:
     available_set = set(available)
     message = request.user_message or ""
+    if is_city_transport_request(message, request.history):
+        if "map" in available_set:
+            return [DispatchTask(expert="map", task=_task_text("map", request))]
+        return []
     trip = request.trip
     city = (trip.city if trip and trip.city else "").strip()
     departure = (trip.departure_city if trip and trip.departure_city else "").strip()
@@ -238,27 +396,19 @@ def normalize_tasks(tasks: list[DispatchTask], request: ExpertRequest,
         text = (task.task or "").strip() or _task_text(expert_id, request)
         deps = [dep.strip() for dep in (task.depends_on or []) if dep and dep.strip()]
         result.append(DispatchTask(expert=expert_id, task=text, depends_on=deps))
-    if is_complete_trip(request.trip) and available_set:
-        existing = {task.expert: task for task in result}
-        trip = request.trip
-        departure = (trip.departure_city if trip and trip.departure_city else "").strip()
-        city = (trip.city if trip and trip.city else "").strip()
-        message = request.user_message or ""
-        canonical: list[str] = []
-        if "itinerary" in available_set:
-            canonical.append("itinerary")
-        if ((departure and city and departure != city) or _has_any(message, TRANSPORT_WORDS)) \
-                and "transport" in available_set:
-            canonical.append("transport")
-        for expert_id in ("hotel", "ticket", "map"):
-            if expert_id in available_set:
-                canonical.append(expert_id)
-        if request.search_enabled and "search" in available_set:
-            canonical.append("search")
+    if is_city_transport_request(request.user_message or "", request.history):
+        if "map" not in available_set:
+            return []
+        existing_map = next((task for task in result if task.expert == "map"), None)
+        text = existing_map.task if existing_map else ""
+        if not text or not any(word in text for word in ("市内", "交通", "景点")):
+            text = _task_text("map", request)
+        return [DispatchTask(expert="map", task=text, depends_on=[])]
+    if is_complete_trip(request.trip):
         result = [
-            existing.get(expert_id)
-            or DispatchTask(expert=expert_id, task=_task_text(expert_id, request))
-            for expert_id in canonical
+            DispatchTask(expert="map", task=_task_text("map", request), depends_on=task.depends_on)
+            if task.expert == "map" else task
+            for task in result
         ]
     return _apply_single_trip_constraints(result, request)
 
@@ -300,7 +450,8 @@ def _bind_json_mode(model: Any) -> Any:
 
 
 def _planner_conditions(request: ExpertRequest, single_trip: bool = False,
-                        days: int | None = None) -> str:
+                        days: int | None = None,
+                        city_transport: bool = False) -> str:
     parts: list[str] = []
     trip_text = _trip_text(request.trip)
     if trip_text:
@@ -318,7 +469,37 @@ def _planner_conditions(request: ExpertRequest, single_trip: bool = False,
             "[单程确认] 用户已确认改为单程：只安排去程车票，不查询返程车票；"
             f"{days_text}不要再按往返交通占用天数判断合理性，也不要因此拒绝。"
         )
+    if city_transport:
+        parts.append(
+            "[市内交通确认] 用户已确认需要规划市内交通：本轮只安排 map 一个助手，"
+            "基于上一轮行程按天规划目的地市内公共交通，每天最多查询 1 次主要路线、"
+            "只查公共交通（model=transit），禁止查询步行/驾车等其他方式，不要逐个景点逐段查询；"
+            "tasks 只包含 map，不要安排 itinerary/transport/hotel/ticket/search 等其他助手，"
+            "不要重新规划完整行程，也不要按往返交通占用天数拒绝。"
+        )
     return ("\n\n" + "\n\n".join(parts)) if parts else ""
+
+
+def _planner_human_message(request: ExpertRequest, single_trip: bool,
+                           days: int | None, city_transport: bool = False) -> str:
+    parts = [request.user_message or ""]
+    conditions = _planner_conditions(
+        request, single_trip, days, city_transport=city_transport,
+    ).strip()
+    if conditions:
+        parts.append(conditions)
+    if city_transport:
+        previous = extract_itinerary_plan(
+            last_assistant_content(request.history),
+            CITY_TRANSPORT_PREVIOUS_MAX_CHARS,
+        )
+        if previous:
+            parts.append(f"[上一轮行程]\n{previous}")
+    parts.append(_today_text())
+    brief = _history_brief(request.history, itinerary_only=city_transport)
+    if brief:
+        parts.append(brief)
+    return "\n\n".join(part for part in parts if part)
 
 
 async def plan_tasks(request: ExpertRequest, available: list[str], model: Any,
@@ -326,11 +507,14 @@ async def plan_tasks(request: ExpertRequest, available: list[str], model: Any,
     if not available:
         return DispatchDecision()
     message = request.user_message or ""
-    single_trip = _single_trip_mode(request)
-    days = extract_trip_days(message) if single_trip else None
+    city_transport = is_city_transport_request(message, request.history)
+    single_trip = False if city_transport else _single_trip_mode(request)
+    days = None if city_transport else extract_trip_days(message)
     effective_request = request
     adjusted_trip: TripPlan | None = None
-    if single_trip:
+    if city_transport:
+        pass
+    elif single_trip:
         if days is None:
             date_error = validate_trip_dates(request.trip, message, single_trip=True)
             if date_error:
@@ -349,7 +533,9 @@ async def plan_tasks(request: ExpertRequest, available: list[str], model: Any,
             return DispatchDecision(rejected=True, reason=date_error)
     messages = [
         SystemMessage(content=_planner_prompt(available)),
-        HumanMessage(content=message + _planner_conditions(effective_request, single_trip, days)),
+        HumanMessage(content=_planner_human_message(
+            effective_request, single_trip, days, city_transport=city_transport,
+        )),
     ]
     try:
         bound = _bind_json_mode(model)
@@ -358,15 +544,39 @@ async def plan_tasks(request: ExpertRequest, available: list[str], model: Any,
         record_response_usage(tracker, response, prompt_text, message_text(response))
         parsed = parse_plan_text(message_text(response))
         if parsed is not None:
-            if parsed.rejected and not single_trip:
-                reason = (parsed.reason or "").strip() or "当前出行时间安排不合理，请调整日期后再试。"
-                return DispatchDecision(rejected=True, reason=reason, trip=adjusted_trip)
-            if parsed.rejected and single_trip:
-                log.info("ignoring planner rejection after user confirmed single trip")
+            merged_trip = _merge_trip(effective_request.trip, parsed.trip)
+            if merged_trip is not None and merged_trip != effective_request.trip:
+                effective_request = effective_request.model_copy(update={"trip": merged_trip})
+                adjusted_trip = merged_trip
+            if not city_transport:
+                if single_trip and days is not None:
+                    recalculated = apply_single_trip_days(effective_request.trip, days)
+                    if recalculated is not None and recalculated != effective_request.trip:
+                        effective_request = effective_request.model_copy(update={"trip": recalculated})
+                        adjusted_trip = recalculated
+                date_error = validate_trip_dates(
+                    effective_request.trip, message, single_trip=single_trip,
+                )
+                if date_error:
+                    return DispatchDecision(
+                        rejected=True, reason=date_error,
+                        trip=adjusted_trip or effective_request.trip,
+                    )
+                if parsed.rejected and not single_trip:
+                    reason = (parsed.reason or "").strip() or "当前出行时间安排不合理，请调整日期后再试。"
+                    return DispatchDecision(
+                        rejected=True, reason=reason,
+                        trip=adjusted_trip or effective_request.trip,
+                    )
+                if parsed.rejected and single_trip:
+                    log.info("ignoring planner rejection after user confirmed single trip")
+            elif parsed.rejected:
+                log.info("ignoring planner rejection for city transport follow-up")
             normalized = normalize_tasks(parsed.tasks, effective_request, available)
             if normalized:
                 return DispatchDecision(
-                    tasks=resolve_dependencies(normalized), trip=adjusted_trip,
+                    tasks=resolve_dependencies(normalized),
+                    trip=adjusted_trip or effective_request.trip,
                 )
     except asyncio.CancelledError:
         raise
@@ -375,5 +585,5 @@ async def plan_tasks(request: ExpertRequest, available: list[str], model: Any,
     return DispatchDecision(
         tasks=heuristic_plan(effective_request, available),
         fallback=True,
-        trip=adjusted_trip,
+        trip=adjusted_trip or effective_request.trip,
     )

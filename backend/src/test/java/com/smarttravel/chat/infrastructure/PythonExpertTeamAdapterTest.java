@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.smarttravel.chat.api.TripPlan;
 import com.smarttravel.chat.domain.ChatEvent;
 import com.smarttravel.chat.domain.ChatEventSink;
 import com.smarttravel.chat.domain.ChatMessageView;
@@ -19,7 +18,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -113,12 +111,9 @@ class PythonExpertTeamAdapterTest {
         assertThat(payload.path("thinking").asBoolean()).isTrue();
         assertThat(payload.path("searchEnabled").asBoolean()).isTrue();
         assertThat(payload.path("systemPrompt").asText()).isEqualTo("system");
-        assertThat(payload.path("userMessage").asText()).isEqualTo("message\n[出行条件]");
+        assertThat(payload.path("userMessage").asText()).isEqualTo("message");
         assertThat(payload.path("deadlineSeconds").asInt()).isEqualTo(170);
-        assertThat(payload.path("trip").path("departureCity").asText()).isEqualTo("广州");
-        assertThat(payload.path("trip").path("city").asText()).isEqualTo("长沙");
-        assertThat(payload.path("trip").path("startDate").asText()).isEqualTo("2026-12-20");
-        assertThat(payload.path("trip").path("endDate").asText()).isEqualTo("2026-12-22");
+        assertThat(payload.has("trip")).isFalse();
         assertThat(payload.path("history").size()).isEqualTo(2);
         assertThat(payload.path("history").get(0).path("role").asText()).isEqualTo("user");
         assertThat(payload.path("history").get(1).path("content").asText()).isEqualTo("您好");
@@ -324,14 +319,9 @@ class PythonExpertTeamAdapterTest {
 
     private static ExpertTeamPort.ExpertTeamCommand command() {
         return new ExpertTeamPort.ExpertTeamCommand("req-1", "trace-1", "u-1", "test-model",
-                true, true, "system", "message\n[出行条件]", trip(),
+                true, true, "system", "message",
                 List.of(new ChatMessageView("user", "你好"),
                         new ChatMessageView("assistant", "您好")), 170);
-    }
-
-    private static TripPlan trip() {
-        return new TripPlan("广州", "长沙", LocalDate.of(2026, 12, 20),
-                LocalDate.of(2026, 12, 22), 2, "3000", "适中", List.of("亲子"));
     }
 
     private static class RecordingSink implements ChatEventSink {

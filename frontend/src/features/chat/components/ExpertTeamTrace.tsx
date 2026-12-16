@@ -189,7 +189,7 @@ function AgentChannelPanel({
 }
 
 export function ExpertTeamTrace({ tools, streaming, butler, status }: Props) {
-  const [displayedAgent, setDisplayedAgent] = useState<string | null>(null)
+  const [expandedAgent, setExpandedAgent] = useState<string | null>(null)
   const agents = tools.filter(isAgentTrace)
   const nestedByAgent = new Map<string, ToolTrace[]>()
   for (const trace of tools) {
@@ -201,18 +201,10 @@ export function ExpertTeamTrace({ tools, streaming, butler, status }: Props) {
     nestedByAgent.set(trace.agent, list)
   }
 
-  useEffect(() => {
-    if (!streaming) {
-      setDisplayedAgent(null)
-    }
-  }, [streaming])
-
-  const runningIds = agents
-    .filter((agent) => traceState(agent, streaming) === 'running')
-    .map((agent) => agent.agent as string)
-  const activeId = displayedAgent && runningIds.includes(displayedAgent)
-    ? displayedAgent
-    : runningIds[0] ?? null
+  const activeId =
+    expandedAgent && agents.some((agent) => agent.agent === expandedAgent)
+      ? expandedAgent
+      : null
   const activeAgent = activeId
     ? agents.find((agent) => agent.agent === activeId)
     : undefined
@@ -261,8 +253,7 @@ export function ExpertTeamTrace({ tools, streaming, butler, status }: Props) {
           {agents.map((agent, index) => {
             const state = traceState(agent, streaming)
             const label = agent.label ?? agent.agent ?? '助手'
-            const active = state === 'running' && agent.agent === activeId
-            const clickable = state === 'running'
+            const active = agent.agent === activeId
             const task = (agent.task ?? '').trim()
             return (
               <li key={`${agent.agent}-${index}`}>
@@ -270,12 +261,13 @@ export function ExpertTeamTrace({ tools, streaming, butler, status }: Props) {
                   type="button"
                   role="option"
                   aria-selected={active}
-                  disabled={!clickable}
+                  aria-expanded={active}
                   className={`agent-row ${state}${active ? ' selected' : ''}`}
                   title={statusText(agent, streaming)}
                   onClick={() => {
-                    if (clickable && agent.agent) {
-                      setDisplayedAgent(agent.agent)
+                    const agentId = agent.agent
+                    if (agentId) {
+                      setExpandedAgent((prev) => (prev === agentId ? null : agentId))
                     }
                   }}
                 >
@@ -287,6 +279,7 @@ export function ExpertTeamTrace({ tools, streaming, butler, status }: Props) {
                     <span className="agent-row-label">{label}</span>
                     {task && <span className="agent-row-task"> · {task}</span>}
                   </span>
+                  <span className="agent-row-status-text">{statusText(agent, streaming)}</span>
                   <span className={`agent-row-state ${state}`}>
                     <StateIcon state={state} />
                   </span>

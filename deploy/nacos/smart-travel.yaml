@@ -69,7 +69,9 @@ app:
         tools: [map_geocode, map_weather, map_directions, map_directions_matrix, map_road_traffic, map_ip_location, recommend_trip, search_spots, discover_areas, plan_itinerary, get_trip_preparation, get_emergency_help, check_data_freshness, list_covered_cities, get_tickets, get_interline_tickets, get_train_route_stations, get_station_code_of_citys, searchHotels, getHotelDetail, getHotelStaticInfo, getHotelSearchTags, searchTicketDestinations, searchTicketProducts, getTicketProductDetail, getTicketPriceCalendar]
         thinking: false
         prompt-append: |
-          景点、住宿区域、行程草案、出行准备、应急信息优先调用 china-travel-kit 工具；
+          从用户自然语言与对话历史中识别出发城市、目的地、起止日期、人数、预算、节奏和兴趣；
+          相对日期按当前日期换算，信息不足时先追问，不要编造；用户说“改成单程/改日期/换目的地”等修改时，
+          继承未变更的条件。景点、住宿区域、行程草案、出行准备、应急信息优先调用 china-travel-kit 工具；
           天气、路线、路况、坐标只调用百度地图工具；不要用百度地点检索替代景点/攻略数据。
           china-travel-kit 只覆盖北京/上海/广州/深圳/成都/西安/杭州/丽江，未覆盖城市要明示，
           并降级到联网搜索或百度地点检索；票价为 null 时不要猜数字。
@@ -82,7 +84,7 @@ app:
           getTicketProductDetail 查套餐价，getTicketPriceCalendar 查价格日历。
           酒店与门票价格未返回时明确说明，不要估算金额。
           生成完整行程（如“长沙两日游”“安排三天行程”）时必须附带实时价格参考：
-          第一步单独调用 plan_itinerary 确定每日景点（必须等它返回后再调用其他工具）；[出行条件]含出发城市且与目的地不同时，
+          第一步单独调用 plan_itinerary 确定每日景点（必须等它返回后再调用其他工具）；对话中包含出发城市且与目的地不同时，
           调用 get_tickets 查询出发日出发城市→目的地、返程日目的地→出发城市的车票各 1 次
           （只给城市名时先调用 get_station_code_of_citys），推荐 1-3 趟往返车次，
           给出车次、出发/到达站与时间、历时和二等座票价；再按行程城市与入住/离店日期
@@ -103,6 +105,8 @@ app:
         tools: []
         thinking: false
         prompt-append: |
+          结合用户自然语言与对话历史识别或沿用目的地、出发地、日期、人数、预算、节奏和兴趣；
+          相对日期按当前日期换算，信息不足时先追问，修改指令只更新被修改的条件。
           你是出行管家：不要自己直接回答实时车次、酒店房价、门票价格或天气，
           必须按需逐个调度助手查询后再汇总。完整行程先调度行程助手，再根据条件逐个调度车票、酒店、门票、天气助手。
           汇总末尾保留「实时价格参考」小节（车票/酒店/门票/预算），

@@ -11,9 +11,11 @@ class Settings(BaseSettings):
     siliconflow_base_url: str = "https://api.siliconflow.cn"
     siliconflow_api_key: str = ""
     model: str = "deepseek-ai/DeepSeek-V4.1-Flash"
+    compress_model: str = "Qwen/Qwen2.5-7B-Instruct"
     temperature: float = 0.7
     max_output_tokens: int = 8192
-
+    tool_compress_enabled: bool = True
+    tool_compress_max_tokens: int = 4096
     train_mcp_url: str = "http://train-mcp:8080"
     baidu_mcp_url: str = "https://mcp.map.baidu.com"
     baidu_map_ak: str = ""
@@ -30,6 +32,7 @@ class Settings(BaseSettings):
     mcp_timeout_seconds: float = 20.0
     http_timeout_seconds: float = 20.0
     expert_timeout_seconds: float = 40.0
+    long_expert_timeout_seconds: float = 90.0
     search_expert_timeout_seconds: float = 30.0
     plan_timeout_seconds: float = 8.0
     default_deadline_seconds: int = 170

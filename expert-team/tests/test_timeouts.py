@@ -2,7 +2,10 @@ import asyncio
 import json
 import time
 
+from app.config import Settings
 from app.contracts import ExpertRequest
+from app.experts.definitions import EXPERT_DEFS
+from app.experts.runner import resolve_expert_timeout
 from app.graph.build import TeamDependencies, execute_expert_stream
 from app.main import build_streaming_response
 from app.registry import ToolRegistry
@@ -32,6 +35,15 @@ def _timeout_specs():
         fake_spec("map_geocode", source="baidu"),
         fake_spec("map_weather", source="baidu"),
     ]
+
+
+def test_long_running_experts_use_90_second_timeout():
+    settings = Settings()
+    for expert_id in ("itinerary", "hotel", "ticket"):
+        assert resolve_expert_timeout(settings, EXPERT_DEFS[expert_id]) == 90.0
+    assert resolve_expert_timeout(settings, EXPERT_DEFS["transport"]) == 40.0
+    assert resolve_expert_timeout(settings, EXPERT_DEFS["map"]) == 40.0
+    assert resolve_expert_timeout(settings, EXPERT_DEFS["search"]) == 30.0
 
 
 def test_expert_timeout_degrades_and_continues_to_next_expert():

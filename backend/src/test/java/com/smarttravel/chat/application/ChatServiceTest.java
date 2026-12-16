@@ -3,7 +3,6 @@ package com.smarttravel.chat.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarttravel.chat.api.ChatController;
 import com.smarttravel.chat.api.ChatRequest;
-import com.smarttravel.chat.api.TripPlan;
 import com.smarttravel.chat.domain.ChatEvent;
 import com.smarttravel.chat.domain.ChatEventSink;
 import com.smarttravel.chat.domain.ChatMode;
@@ -29,7 +28,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -90,8 +88,7 @@ class ChatServiceTest {
                 .thenReturn(new QuotaSnapshot("u1", 45, 1000, 955, false, false));
         when(conversationService.create(anyString(), anyString(), anyList(), any(), any(), any()))
                 .thenReturn(new ConversationRecord(1L, "u1", "title",
-                        List.of("EXPERT_TEAM"), "长沙", LocalDate.of(2026, 12, 20),
-                        LocalDate.of(2026, 12, 22), LocalDateTime.now()));
+                        List.of("EXPERT_TEAM"), null, null, null, LocalDateTime.now()));
         when(conversationService.startAssistant(anyString(), anyLong(), anyList()))
                 .thenReturn(new MessageRecord(2L, 5, "assistant", "", null,
                         List.of("EXPERT_TEAM"), null, null, 0, "STREAMING", LocalDateTime.now()));
@@ -112,7 +109,7 @@ class ChatServiceTest {
         when(modeRouter.resolve(anyList())).thenReturn(plan);
         expertTeamPort.available = false;
 
-        ChatRequest request = new ChatRequest(null, List.of("EXPERT_TEAM"), "查长沙酒店", null);
+        ChatRequest request = new ChatRequest(null, List.of("EXPERT_TEAM"), "查长沙酒店");
 
         assertThatThrownBy(() -> chatService.stream("u1", request))
                 .isInstanceOf(DomainException.class)
@@ -122,16 +119,14 @@ class ChatServiceTest {
     }
 
     @Test
-    void expertTeamStreamsEventsInjectsTripContextAndSettlesUsageOnce() throws Exception {
+    void expertTeamStreamsEventsUsesNaturalLanguageAndSettlesUsageOnce() throws Exception {
         ModePlan plan = new ModePlan(List.of(ChatMode.EXPERT_TEAM, ChatMode.SMART_SEARCH), Set.of(),
                 true, "test-model", "sys prompt", false, true, false);
         when(modeRouter.resolve(anyList())).thenReturn(plan);
 
         String json = """
-                {"modes":["EXPERT_TEAM","SMART_SEARCH"],"message":"帮我安排长沙行程",
-                 "plan":{"departureCity":"广州","city":"长沙","startDate":"2026-12-20",
-                 "endDate":"2026-12-22","travelers":2,"budget":"3000","pace":"适中",
-                 "interests":["亲子"]}}
+                {"modes":["EXPERT_TEAM","SMART_SEARCH"],
+                 "message":"帮我安排12月20-22日去长沙行程"}
                 """;
         MvcResult started = mockMvc.perform(post("/api/v1/chat/stream")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -156,31 +151,57 @@ class ChatServiceTest {
         assertThat(command.searchEnabled()).isTrue();
         assertThat(command.systemPrompt()).isEqualTo("sys prompt");
         assertThat(command.userMessage())
-                .contains("[出行条件]")
-                .contains("出发城市：广州")
-                .contains("城市：长沙")
-                .contains("开始日期：2026-12-20")
-                .contains("结束日期：2026-12-22")
-                .contains("人数：2")
-                .contains("预算：3000")
-                .contains("节奏：适中")
-                .contains("兴趣：亲子");
-        assertThat(command.trip()).isEqualTo(new TripPlan("广州", "长沙",
-                LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 22),
-                2, "3000", "适中", List.of("亲子")));
+                .isEqualTo("帮我安排12月20-22日去长沙行程")
+                .doesNotContain("[出行条件]");
+        assertThat(command.history()).isEmpty();
         assertThat(command.deadlineSeconds()).isEqualTo(170);
 
         verify(quotaService).acquire(eq("u1"), anyString());
         verify(quotaService, times(1)).settle(eq("u1"), anyString(), eq(45L));
-        verify(conversationService).create(eq("u1"), eq("长沙 2026-12-20~2026-12-22"),
-                eq(List.of("EXPERT_TEAM", "SMART_SEARCH")), eq("长沙"),
-                eq(LocalDate.of(2026, 12, 20)), eq(LocalDate.of(2026, 12, 22)));
+        verify(conversationService).create(eq("u1"),
+                eq("帮我安排12月20-22日去长沙行程"),
+                eq(List.of("EXPERT_TEAM", "SMART_SEARCH")), isNull(), isNull(), isNull());
         verify(conversationService).finishAssistant(eq("u1"), eq(2L), eq("回答"), isNull(),
                 contains("expert_itinerary"), isNull(), eq(45), eq("OK"));
         verify(conversationService).recordUsage(anyString(), eq("u1"), eq(1L), eq("test-model"),
                 eq(10), eq(20), eq(5), eq(45), eq("API"));
         verify(chatModel, never()).stream(any(), any());
         verifyNoInteractions(toolCatalog);
+    }
+
+    @Test
+    void existingConversationLoadsPairedHistoryWithWideCandidateWindow() throws Exception {
+        ModePlan plan = new ModePlan(List.of(ChatMode.EXPERT_TEAM), Set.of(), false,
+                "test-model", "sys prompt", false, true, false);
+        when(modeRouter.resolve(anyList())).thenReturn(plan);
+        when(conversationService.recentMessages(9L, "u1", 100)).thenReturn(List.of(
+                message(1, "user", "帮我规划长沙三天行程", "OK"),
+                message(2, "assistant", "长".repeat(20_000), "OK"),
+                message(3, "user", "改成单程，玩 3 天", "OK"),
+                message(4, "assistant", "已按单程更新", "OK")));
+
+        String json = """
+                {"conversationId":9,"modes":["EXPERT_TEAM"],"message":"预算改成 2000"}
+                """;
+        MvcResult started = mockMvc.perform(post("/api/v1/chat/stream")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mockMvc.perform(asyncDispatch(started)).andExpect(status().isOk());
+
+        ExpertTeamPort.ExpertTeamCommand command = expertTeamPort.command.get();
+        assertThat(command.history()).hasSize(4);
+        assertThat(command.history().get(0).content()).isEqualTo("帮我规划长沙三天行程");
+        assertThat(command.history().get(1).content()).contains("内容过长，已截断");
+        assertThat(command.history().get(2).content()).isEqualTo("改成单程，玩 3 天");
+        assertThat(command.history().get(3).content()).isEqualTo("已按单程更新");
+        verify(conversationService).recentMessages(9L, "u1", 100);
+    }
+
+    private static MessageRecord message(int seq, String role, String content, String status) {
+        return new MessageRecord((long) seq, seq, role, content, null, List.of(),
+                null, null, 0, status, LocalDateTime.now());
     }
 
     @Test
