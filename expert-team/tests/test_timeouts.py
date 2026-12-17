@@ -32,8 +32,9 @@ def _timeout_specs():
     return [
         fake_spec("get_station_code_of_citys", source="train"),
         fake_spec("get_tickets", source="train"),
-        fake_spec("map_geocode", source="baidu"),
-        fake_spec("map_weather", source="baidu"),
+        fake_spec("map_geocode", source="amap"),
+        fake_spec("weather_search_locations", source="openmeteo"),
+        fake_spec("weather_forecast", source="openmeteo"),
     ]
 
 
@@ -43,6 +44,7 @@ def test_long_running_experts_use_90_second_timeout():
         assert resolve_expert_timeout(settings, EXPERT_DEFS[expert_id]) == 90.0
     assert resolve_expert_timeout(settings, EXPERT_DEFS["transport"]) == 40.0
     assert resolve_expert_timeout(settings, EXPERT_DEFS["map"]) == 40.0
+    assert resolve_expert_timeout(settings, EXPERT_DEFS["weather"]) == 40.0
     assert resolve_expert_timeout(settings, EXPERT_DEFS["search"]) == 30.0
 
 
@@ -61,10 +63,11 @@ def test_expert_timeout_degrades_and_continues_to_next_expert():
     sub_model = FakeChatModel([
         ai_text(json.dumps({"tasks": [
             {"expert": "transport", "task": "查火车票"},
-            {"expert": "map", "task": "查长沙天气"},
+            {"expert": "weather", "task": "查长沙天气"},
         ]}), usage=usage_meta(10, 2)),
         Slow(0.3, ai_text("车票结果")),
-        ai_tools(tool_call("map_geocode", {"address": "长沙"}, "c1"), usage=usage_meta(10, 2)),
+        ai_tools(tool_call("weather_search_locations", {"query": "Changsha", "limit": 1}, "c1"),
+                 usage=usage_meta(10, 2)),
         ai_text("长沙明天晴", usage=usage_meta(12, 3)),
     ])
     synth_model = FakeChatModel(stream_chunks=[
@@ -81,9 +84,9 @@ def test_expert_timeout_degrades_and_continues_to_next_expert():
     ends = {d["agent"]: d for d in sink.of("agent_end")}
     assert ends["transport"]["ok"] is False
     assert ends["transport"]["status"] == "timeout"
-    assert ends["map"]["ok"] is True
+    assert ends["weather"]["ok"] is True
     starts = [d["agent"] for d in sink.of("agent_start")]
-    assert starts == ["transport", "map"]
+    assert starts == ["transport", "weather"]
     assert [d["label"] for d in sink.of("agent_start")] == ["车票助手", "天气助手"]
     # synthesis was told about the timeout and still ran
     human = synth_model.stream_messages[-1].content
@@ -91,10 +94,10 @@ def test_expert_timeout_degrades_and_continues_to_next_expert():
     assert "长沙明天晴" in human
     assert sink.names()[-2:] == ["usage", "done"]
     assert any(d["channel"] == "answer" for d in sink.of("delta"))
-    assert any(d["agent"] == "map" and d["channel"] == "answer"
+    assert any(d["agent"] == "weather" and d["channel"] == "answer"
                for d in sink.of("agent_delta"))
     tool_agents = {d["tool"]: d["agent"] for d in sink.of("tool_start")}
-    assert tool_agents == {"map_geocode": "map"}
+    assert tool_agents == {"weather_search_locations": "weather"}
 
 
 def test_deadline_stops_further_expert_scheduling():
@@ -109,7 +112,7 @@ def test_deadline_stops_further_expert_scheduling():
     sub_model = FakeChatModel([
         ai_text(json.dumps({"tasks": [
             {"expert": "transport", "task": "查火车票"},
-            {"expert": "map", "task": "查长沙天气", "dependsOn": ["transport"]},
+            {"expert": "weather", "task": "查长沙天气", "dependsOn": ["transport"]},
         ]}), usage=usage_meta(10, 2)),
         Slow(1.4, ai_text("车票结果")),
     ])

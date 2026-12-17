@@ -28,9 +28,12 @@ x-expert-env: &expert-env
   EXPERT_SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:-}
   EXPERT_MODEL: ${LLM_MODEL:-deepseek-ai/DeepSeek-V4.1-Flash}
   EXPERT_COMPRESS_MODEL: ${COMPRESS_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+  EXPERT_TOOL_COMPRESS_ENABLED: ${TOOL_COMPRESS_ENABLED:-true}
   EXPERT_TRAIN_MCP_URL: http://train-mcp:8080
-  EXPERT_BAIDU_MCP_URL: ${BAIDU_MCP_URL:-https://mcp.map.baidu.com}
-  EXPERT_BAIDU_MAP_AK: ${BAIDU_MAP_AK:-}
+  EXPERT_AMAP_MCP_URL: ${AMAP_MCP_URL:-https://mcp.amap.com}
+  EXPERT_AMAP_MCP_KEY: ${AMAP_MCP_KEY:-}
+  EXPERT_OPENMETEO_MCP_ENABLED: "true"
+  EXPERT_OPENMETEO_MCP_URL: http://openmeteo-mcp:8000/mcp
   EXPERT_ROLLINGGO_MCP_ENABLED: ${ROLLINGGO_MCP_ENABLED:-false}
   EXPERT_ROLLINGGO_MCP_URL: ${ROLLINGGO_MCP_URL:-https://mcp.rollinggo.cn}
   EXPERT_ROLLINGGO_MCP_ENDPOINT: ${ROLLINGGO_MCP_ENDPOINT:-/mcp}
@@ -155,6 +158,25 @@ services:
       interval: 15s
       timeout: 5s
       retries: 20
+      start_period: 10s
+    mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+    networks: [smart-travel-net]
+
+  openmeteo-mcp:
+    image: smart-travel/openmeteo-mcp:local
+    build:
+      context: ./openmeteo-mcp
+      dockerfile: Dockerfile
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
       start_period: 10s
     mem_limit: 256m
     security_opt: ["no-new-privileges:true"]
@@ -305,6 +327,8 @@ services:
         condition: service_healthy
       china-travel-kit:
         condition: service_healthy
+      openmeteo-mcp:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
       interval: 30s
@@ -380,8 +404,9 @@ services:
       LLM_MODEL: ${LLM_MODEL:-deepseek-ai/DeepSeek-V4.1-Flash}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
-      BAIDU_MAP_AK: ${BAIDU_MAP_AK:-}
-      BAIDU_MCP_URL: ${BAIDU_MCP_URL:-https://mcp.map.baidu.com}
+      AMAP_MCP_KEY: ${AMAP_MCP_KEY:-}
+      AMAP_MCP_URL: ${AMAP_MCP_URL:-https://mcp.amap.com}
+      OPENMETEO_MCP_URL: http://openmeteo-mcp:8000
       TRAIN_MCP_URL: http://train-mcp:8080
       ROLLINGGO_MCP_ENABLED: ${ROLLINGGO_MCP_ENABLED:-false}
       ROLLINGGO_MCP_TOKEN: ${ROLLINGGO_MCP_TOKEN:-}
@@ -419,6 +444,8 @@ services:
       china-travel-kit:
         condition: service_healthy
       train-mcp:
+        condition: service_healthy
+      openmeteo-mcp:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy

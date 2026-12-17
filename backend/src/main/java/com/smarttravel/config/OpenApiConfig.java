@@ -13,6 +13,6 @@ public class OpenApiConfig {
         return new OpenAPI().info(new Info()
                 .title("Smart Travel Agent API")
                 .version("v1")
-                .description("AI travel planner with Baidu Map MCP and DeepSeek web tools"));
+                .description("AI travel planner with Amap Map MCP and DeepSeek web tools"));
     }
 }

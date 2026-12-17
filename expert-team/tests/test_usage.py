@@ -30,13 +30,15 @@ def test_multi_node_usage_accumulates_across_planner_expert_and_synthesis():
     request = simple_request()
     sink = RecordingSink()
     registry = ToolRegistry(settings, [
-        fake_spec("map_geocode", source="baidu", result='{"location":"112.9,28.2"}'),
-        fake_spec("map_weather", source="baidu", result='{"days":["晴"]}'),
+        fake_spec("weather_search_locations", source="openmeteo",
+                  result="Location: Changsha Coordinates: 28.1987, 112.9709"),
+        fake_spec("weather_forecast", source="openmeteo", result="2026-12-18 Sunny 10/2C"),
     ], sink)
     sub_model = FakeChatModel([
-        ai_text(json.dumps({"tasks": [{"expert": "map", "task": "查长沙天气"}]}),
+        ai_text(json.dumps({"tasks": [{"expert": "weather", "task": "查长沙天气"}]}),
                 usage=usage_meta(50, 5)),
-        ai_tools(tool_call("map_geocode", {"address": "长沙"}, "c1"), usage=usage_meta(60, 6)),
+        ai_tools(tool_call("weather_search_locations", {"query": "Changsha"}, "c1"),
+                 usage=usage_meta(60, 6)),
         ai_text("长沙明天晴", usage=usage_meta(70, 7)),
     ])
     synth_model = FakeChatModel(stream_chunks=[
@@ -65,12 +67,12 @@ def test_missing_usage_metadata_falls_back_to_estimate():
     request = simple_request()
     sink = RecordingSink()
     registry = ToolRegistry(settings, [
-        fake_spec("map_geocode", source="baidu"),
-        fake_spec("map_weather", source="baidu"),
+        fake_spec("weather_search_locations", source="openmeteo"),
+        fake_spec("weather_forecast", source="openmeteo"),
     ], sink)
     sub_model = FakeChatModel([
-        ai_text(json.dumps({"tasks": [{"expert": "map", "task": "查天气"}]})),
-        ai_tools(tool_call("map_geocode", {"address": "长沙"}, "c1")),
+        ai_text(json.dumps({"tasks": [{"expert": "weather", "task": "查天气"}]})),
+        ai_tools(tool_call("weather_search_locations", {"query": "Changsha"}, "c1")),
         ai_text("长沙明天晴"),
     ])
     synth_model = FakeChatModel(stream_chunks=[FakeChunk(content="长沙明天晴，适合出行。")])
@@ -92,11 +94,11 @@ def test_error_path_emits_usage_before_error_and_no_done():
     request = simple_request()
     sink = RecordingSink()
     registry = ToolRegistry(settings, [
-        fake_spec("map_geocode", source="baidu"),
-        fake_spec("map_weather", source="baidu"),
+        fake_spec("weather_search_locations", source="openmeteo"),
+        fake_spec("weather_forecast", source="openmeteo"),
     ], sink)
     sub_model = FakeChatModel([
-        ai_text(json.dumps({"tasks": [{"expert": "map", "task": "查天气"}]}),
+        ai_text(json.dumps({"tasks": [{"expert": "weather", "task": "查天气"}]}),
                 usage=usage_meta(10, 2)),
         ai_text("长沙明天晴", usage=usage_meta(20, 3)),
     ])
@@ -120,17 +122,17 @@ def test_single_expert_runner_none_usage_still_succeeds_with_tool():
     settings = make_settings()
     sink = RecordingSink()
     registry = ToolRegistry(settings, [
-        fake_spec("map_geocode", source="baidu"),
-        fake_spec("map_weather", source="baidu"),
+        fake_spec("weather_search_locations", source="openmeteo"),
+        fake_spec("weather_forecast", source="openmeteo"),
     ], sink)
     model = FakeChatModel([
-        ai_tools(tool_call("map_geocode", {"address": "长沙"}, "c1")),
+        ai_tools(tool_call("weather_search_locations", {"query": "Changsha"}, "c1")),
         ai_text("查询完成"),
     ])
     from app.contracts import UsageTracker
     tracker = UsageTracker()
     execution = asyncio.run(run_expert(
-        EXPERT_DEFS["map"], "查长沙天气", simple_request(), model, registry, tracker,
+        EXPERT_DEFS["weather"], "查长沙天气", simple_request(), model, registry, tracker,
         max_iterations=6,
     ))
     assert execution.ok is True
@@ -158,13 +160,13 @@ def test_streamed_chunks_with_cumulative_usage_are_not_summed():
     settings = make_settings()
     sink = RecordingSink()
     registry = ToolRegistry(settings, [
-        fake_spec("map_geocode", source="baidu"),
-        fake_spec("map_weather", source="baidu"),
+        fake_spec("weather_search_locations", source="openmeteo"),
+        fake_spec("weather_forecast", source="openmeteo"),
     ], sink)
     tracker = UsageTracker()
     deltas = []
     execution = asyncio.run(run_expert(
-        EXPERT_DEFS["map"], "查长沙天气", simple_request(), CumulativeUsageModel(),
+        EXPERT_DEFS["weather"], "查长沙天气", simple_request(), CumulativeUsageModel(),
         registry, tracker, on_delta=lambda channel, text: deltas.append((channel, text)),
     ))
     assert execution.ok is True

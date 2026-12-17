@@ -126,7 +126,7 @@ public class ModeRouter {
             if (travelKitAvailable) {
                 prompt.append("\nchina-travel-kit 是 alpha 数据，只覆盖 8 个城市；票价为 null 时不要猜测。");
             } else {
-                prompt.append("\nchina-travel-kit 当前不可用：不要编造景点/门票数据，改用联网搜索或百度地点检索并说明限制。");
+                prompt.append("\nchina-travel-kit 当前不可用：不要编造景点/门票数据，改用联网搜索或高德地点检索并说明限制。");
             }
             if (modes.contains(ChatMode.SMART_SEARCH)) {
                 prompt.append("\n工具未返回具体票价/报价时，可先调用 deepseek_web_search 查询价格；"

@@ -18,12 +18,27 @@ TRANSPORT_TOOLS = (
 
 MAP_TOOLS = (
     "map_geocode",
-    "map_weather",
     "map_directions",
-    "map_directions_matrix",
-    "map_road_traffic",
     "map_ip_location",
 )
+
+AMAP_TOOL_ALIASES = {
+    "maps_geo": "map_geocode",
+    "maps_direction_transit_integrated": "map_directions",
+    "maps_ip_location": "map_ip_location",
+}
+
+WEATHER_TOOLS = (
+    "weather_search_locations",
+    "weather_current",
+    "weather_forecast",
+)
+
+WEATHER_TOOL_ALIASES = {
+    "search_locations": "weather_search_locations",
+    "get_current_weather": "weather_current",
+    "get_weather_forecast": "weather_forecast",
+}
 
 HOTEL_TOOLS = (
     "searchHotels",
@@ -48,6 +63,7 @@ ALL_TRAVEL_TOOLS = (
     ITINERARY_TOOLS
     + TRANSPORT_TOOLS
     + MAP_TOOLS
+    + WEATHER_TOOLS
     + HOTEL_TOOLS
     + TICKET_TOOLS
 )
@@ -56,5 +72,5 @@ TRAIN_ALLOWED = frozenset(TRANSPORT_TOOLS)
 ROLLINGGO_ALLOWED = frozenset(HOTEL_TOOLS + TICKET_TOOLS)
 
 
-def is_baidu_allowed(name: str) -> bool:
-    return bool(name) and name.startswith("map_") and name != "map_poi_extract"
+def is_amap_allowed(name: str) -> bool:
+    return name in AMAP_TOOL_ALIASES

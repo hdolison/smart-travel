@@ -7,6 +7,7 @@ from ..domain.prompts import (
     SEARCH_PROMPT,
     TICKET_PROMPT,
     TRANSPORT_PROMPT,
+    WEATHER_PROMPT,
 )
 from ..tools.names import (
     HOTEL_TOOLS,
@@ -15,6 +16,7 @@ from ..tools.names import (
     SEARCH_TOOLS,
     TICKET_TOOLS,
     TRANSPORT_TOOLS,
+    WEATHER_TOOLS,
 )
 
 
@@ -49,10 +51,18 @@ EXPERT_DEFS: dict[str, ExpertDef] = {
     "map": ExpertDef(
         id="map",
         pseudo_tool="expert_map",
-        label="天气助手",
+        label="交通助手",
         system_prompt=MAP_PROMPT,
         tools=MAP_TOOLS,
-        source="baidu-mcp",
+        source="amap-mcp",
+    ),
+    "weather": ExpertDef(
+        id="weather",
+        pseudo_tool="expert_weather",
+        label="天气助手",
+        system_prompt=WEATHER_PROMPT,
+        tools=WEATHER_TOOLS,
+        source="openmeteo-mcp",
     ),
     "hotel": ExpertDef(
         id="hotel",

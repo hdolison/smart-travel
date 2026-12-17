@@ -15,7 +15,7 @@
     <artifactId>smart-travel-agent</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>smart-travel-agent</name>
-    <description>AI travel planner with Baidu Map MCP and DeepSeek web tools</description>
+    <description>AI travel planner with Amap Map MCP and DeepSeek web tools</description>
 
     <properties>
         <java.version>21</java.version>

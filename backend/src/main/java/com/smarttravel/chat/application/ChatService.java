@@ -145,7 +145,7 @@ public class ChatService {
         try {
             send(emitter, cancelled, "meta", new MetaEvent(requestId, conversationId, assistantId,
                     modeNames(plan), plan.model(), plan.thinking(),
-                    plan.searchFallback() ? "baidu" : properties.getSearch().getProvider(),
+                    plan.searchFallback() ? "amap" : properties.getSearch().getProvider(),
                     plan.searchFallback(), plan.travelKitAvailable(), plan.knowledgeAvailable()));
 
             SseSink sink = new SseSink(emitter, cancelled, result);

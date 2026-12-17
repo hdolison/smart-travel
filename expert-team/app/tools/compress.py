@@ -53,8 +53,8 @@ def slim_itinerary_result(tool_name: str, text: str) -> str:
     return compact if len(compact) < len(text) else text
 
 
-_MAP_STEP_FIELDS = ("distance", "duration", "type", "instruction")
-_MAP_VEHICLE_FIELDS = ("name", "start_name", "end_name", "start_time", "end_time", "stop_num")
+AMAP_WALK_STEP_FIELDS = ("instruction", "distance", "duration")
+AMAP_BUS_LINE_FIELDS = ("name", "duration", "distance")
 
 
 def _directions_payload(text: str) -> dict[str, Any] | None:
@@ -73,45 +73,74 @@ def _directions_payload(text: str) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def _amap_stop_name(stop: Any) -> str:
+    if isinstance(stop, dict):
+        name = stop.get("name")
+        if isinstance(name, str):
+            return name
+    return ""
+
+
 def slim_map_directions_result(text: str) -> str:
     data = _directions_payload(text)
-    if not data or data.get("status") not in (None, 0):
+    if not data or not isinstance(data.get("transits"), list):
         return text
-    result = data.get("result")
-    if not isinstance(result, dict) or not isinstance(result.get("routes"), list):
-        return text
-    routes = []
-    for route in result["routes"]:
-        if not isinstance(route, dict):
+    transits = []
+    for transit in data["transits"]:
+        if not isinstance(transit, dict):
             continue
-        steps = []
-        for group in route.get("steps") or []:
-            if not isinstance(group, list):
+        item: dict[str, Any] = {
+            key: transit[key] for key in ("duration", "walking_distance")
+            if transit.get(key) not in (None, "")
+        }
+        segments = []
+        for segment in transit.get("segments") or []:
+            if not isinstance(segment, dict):
                 continue
-            cleaned_group = []
-            for step in group:
-                if not isinstance(step, dict):
-                    continue
-                item = {key: step[key] for key in _MAP_STEP_FIELDS if step.get(key) not in (None, "")}
-                vehicle = step.get("vehicle")
-                if isinstance(vehicle, dict):
-                    cleaned_vehicle = {
-                        key: vehicle[key] for key in _MAP_VEHICLE_FIELDS
-                        if vehicle.get(key) not in (None, "", 0)
-                    }
-                    if cleaned_vehicle:
-                        item["vehicle"] = cleaned_vehicle
-                cleaned_group.append(item)
-            if cleaned_group:
-                steps.append(cleaned_group)
-        routes.append({
-            key: route[key] for key in ("distance", "duration", "price", "line_price")
-            if route.get(key) not in (None, "", [])
-        } | {"steps": steps})
+            cleaned: dict[str, Any] = {}
+            walking = segment.get("walking")
+            if isinstance(walking, dict):
+                steps = [
+                    {key: step[key] for key in AMAP_WALK_STEP_FIELDS
+                     if step.get(key) not in (None, "")}
+                    for step in walking.get("steps") or []
+                    if isinstance(step, dict) and step.get("instruction")
+                ]
+                cleaned["walking"] = {
+                    key: walking[key] for key in ("distance", "duration")
+                    if walking.get(key) not in (None, "")
+                } | ({"steps": steps} if steps else {})
+            bus = segment.get("bus")
+            if isinstance(bus, dict):
+                lines = []
+                for line in bus.get("buslines") or []:
+                    if not isinstance(line, dict):
+                        continue
+                    entry = {key: line[key] for key in AMAP_BUS_LINE_FIELDS
+                             if line.get(key) not in (None, "")}
+                    departure = _amap_stop_name(line.get("departure_stop"))
+                    arrival = _amap_stop_name(line.get("arrival_stop"))
+                    if departure:
+                        entry["departure_stop"] = departure
+                    if arrival:
+                        entry["arrival_stop"] = arrival
+                    if entry:
+                        lines.append(entry)
+                if lines:
+                    cleaned["bus"] = lines
+            for key in ("entrance", "exit", "railway"):
+                value = segment.get(key)
+                if isinstance(value, dict) and isinstance(value.get("name"), str):
+                    cleaned[key] = value["name"]
+            if cleaned:
+                segments.append(cleaned)
+        item["segments"] = segments
+        transits.append(item)
     slim = {
-        "status": data.get("status", 0),
-        "message": data.get("message", "ok"),
-        "result": {"routes": routes},
+        "origin": data.get("origin"),
+        "destination": data.get("destination"),
+        "distance": data.get("distance"),
+        "transits": transits,
     }
     compact = json.dumps(slim, ensure_ascii=False, separators=(",", ":"))
     return compact if len(compact) < len(text) else text

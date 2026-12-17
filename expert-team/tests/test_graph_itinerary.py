@@ -14,6 +14,7 @@ from app.tools.names import (
     SEARCH_TOOLS,
     TICKET_TOOLS,
     TRANSPORT_TOOLS,
+    WEATHER_TOOLS,
 )
 from conftest import (
     FakeChatModel,
@@ -34,7 +35,9 @@ for name in ITINERARY_TOOLS:
 for name in TRANSPORT_TOOLS:
     SOURCE_BY_TOOL[name] = "train"
 for name in MAP_TOOLS:
-    SOURCE_BY_TOOL[name] = "baidu"
+    SOURCE_BY_TOOL[name] = "amap"
+for name in WEATHER_TOOLS:
+    SOURCE_BY_TOOL[name] = "openmeteo"
 for name in HOTEL_TOOLS + TICKET_TOOLS:
     SOURCE_BY_TOOL[name] = "rollinggo"
 for name in SEARCH_TOOLS:
@@ -56,7 +59,8 @@ SPECIAL_RESULTS = {
     "getTicketProductDetail": json.dumps({"productCode": "P1", "note": NO_SPECIFIC_QUOTE}, ensure_ascii=False),
     "getTicketPriceCalendar": json.dumps({"note": NO_SPECIFIC_QUOTE}, ensure_ascii=False),
     "map_geocode": json.dumps({"location": "112.9,28.2"}, ensure_ascii=False),
-    "map_weather": json.dumps({"days": ["晴", "多云"]}, ensure_ascii=False),
+    "weather_search_locations": "📍 Changsha, Hunan, China\n📍 Coordinates: 28.1987°, 112.9709°",
+    "weather_forecast": "🌍 16-Day Weather Forecast\n📅 2026-12-20\n🌡️ 10.0°C / 2.0°C\n☀️ Sunny",
     "deepseek_web_search": json.dumps([
         {"title": "长沙亲子攻略", "url": "https://example.com/a", "snippet": "..."}
     ], ensure_ascii=False),
@@ -109,11 +113,11 @@ def build_tools(calls):
 
 def build_script():
     planner = json.dumps({"tasks": [
-        {"expert": "itinerary", "task": "规划长沙3日行程并列出收费景点与住宿区域", "dependsOn": ["map"]},
+        {"expert": "itinerary", "task": "规划长沙3日行程并列出收费景点与住宿区域", "dependsOn": ["weather"]},
         {"expert": "transport", "task": "查询广州往返长沙火车票"},
         {"expert": "hotel", "task": "查询五一广场附近2-3家酒店", "dependsOn": ["itinerary"]},
         {"expert": "ticket", "task": "查询岳麓山门票", "dependsOn": ["itinerary"]},
-        {"expert": "map", "task": "查询长沙天气与路线"},
+        {"expert": "weather", "task": "查询长沙天气（未来最多16天预报）"},
         {"expert": "search", "task": "搜索长沙亲子攻略"},
     ]}, ensure_ascii=False)
     u = usage_meta(100, 10)
@@ -154,13 +158,18 @@ def build_script():
             ),
             ai_text("岳麓山门票 " + NO_SPECIFIC_QUOTE, usage=u),
         ],
-        "map": [
+        "weather": [
             ai_tools(
-                tool_call("map_geocode", {"address": "长沙"}, "c-geo"),
-                tool_call("map_weather", {"location": "112.9,28.2"}, "c-wea"),
+                tool_call("weather_search_locations", {"query": "Changsha", "limit": 1}, "c-wloc"),
                 usage=u,
             ),
-            ai_text("长沙 12-20 晴，12-21 多云；五一广场到岳麓山地铁 4 号线", usage=u),
+            ai_tools(
+                tool_call("weather_forecast", {
+                    "latitude": 28.1987, "longitude": 112.9709, "days": 16,
+                }, "c-wfc"),
+                usage=u,
+            ),
+            ai_text("长沙 12-20 晴，10/2℃，未来 16 天预报；五一广场到岳麓山地铁 4 号线", usage=u),
         ],
         "search": [
             ai_tools(tool_call("deepseek_web_search", {"query": "长沙 亲子 攻略"}, "c-ws"), usage=u),
@@ -215,7 +224,7 @@ def test_cancun_three_day_full_chain_fake():
         "transport": ("车票助手", 2),
         "hotel": ("酒店助手", 3),
         "ticket": ("门票助手", 4),
-        "map": ("天气助手", 5),
+        "weather": ("天气助手", 5),
         "search": ("搜索助手", 6),
     }
     assert set(d["agent"] for d in agent_starts) == set(expected)
@@ -233,7 +242,7 @@ def test_cancun_three_day_full_chain_fake():
     for position, (event, data) in enumerate(sink.events):
         if event in ("agent_start", "agent_end"):
             positions[(event, data["agent"])] = position
-    assert positions[("agent_end", "map")] < positions[("agent_start", "itinerary")]
+    assert positions[("agent_end", "weather")] < positions[("agent_start", "itinerary")]
     assert positions[("agent_end", "itinerary")] < positions[("agent_start", "hotel")]
     assert positions[("agent_end", "itinerary")] < positions[("agent_start", "ticket")]
 
@@ -269,10 +278,10 @@ def test_cancun_three_day_full_chain_fake():
     dispatched = next(d for d in statuses if d["phase"] == "dispatched")
     assert "6 位助手" in dispatched["text"]
     assert [task["agent"] for task in dispatched["tasks"]] == [
-        "itinerary", "transport", "hotel", "ticket", "map", "search",
+        "itinerary", "transport", "hotel", "ticket", "weather", "search",
     ]
     deps = {task["agent"]: task["dependsOn"] for task in dispatched["tasks"]}
-    assert deps["itinerary"] == ["map"]
+    assert deps["itinerary"] == ["weather"]
     assert deps["hotel"] == ["itinerary"]
     assert deps["ticket"] == ["itinerary"]
     assert deps["transport"] == []
@@ -287,6 +296,7 @@ def test_cancun_three_day_full_chain_fake():
             answer_by_agent[item["agent"]] = answer_by_agent.get(item["agent"], "") + item["text"]
     assert "D1 岳麓山" in answer_by_agent["itinerary"]
     assert "G100" in answer_by_agent["transport"]
+    assert "未来 16 天" in answer_by_agent["weather"]
     assert "https://example.com/a" in answer_by_agent["search"]
     assert len(answer_by_agent) == 6
 
@@ -323,15 +333,17 @@ def test_cancun_three_day_full_chain_fake():
     assert NO_SPECIFIC_QUOTE in human_text
     assert "https://example.com/a" in human_text
 
-    # main plan map task is weather only; city transport waits for user confirmation
-    map_start = next(d for d in sink.of("agent_start") if d["agent"] == "map")
-    assert "查询目的地 长沙 的天气" in map_start["task"]
-    assert "不规划市内路线" in map_start["task"]
-    assert "禁止调用 map_directions" in map_start["task"]
-    map_system = sub_model.models["map"].stream_messages[0].content
-    assert "【天气任务约束】" in map_system
-    assert "禁止调用 map_directions" in map_system
-    assert not any(name == "map_directions" for name, _ in calls)
+    # main plan weather task only; city transport waits for user confirmation
+    weather_start = next(d for d in sink.of("agent_start") if d["agent"] == "weather")
+    assert "查询目的地 长沙 的天气" in weather_start["task"]
+    assert "不规划路线" in weather_start["task"]
+    weather_system = sub_model.models["weather"].stream_messages[0].content
+    assert "【天气任务约束】" in weather_system
+    assert "weather_search_locations" in weather_system
+    assert "禁止调用 map_*" in weather_system
+    assert not any(name.startswith("map_") for name, _ in calls)
+    assert sum(1 for name, _ in calls if name == "weather_search_locations") == 1
+    assert sum(1 for name, _ in calls if name == "weather_forecast") == 1
 
     # streamed deltas: thinking then answer chunks
     deltas = sink.of("delta")
@@ -343,13 +355,13 @@ def test_cancun_three_day_full_chain_fake():
     assert "是否需要继续为您规划市内交通" in answer
     assert "需要规划市内交通" in answer
 
-    # usage = 16 expert/planner calls * (100,10) + synth (1000,200,30)
+    # usage = 17 expert/planner calls * (100,10) + synth (1000,200,30)
     usage = sink.of("usage")
     assert len(usage) == 1
-    assert usage[0]["prompt"] == 16 * 100 + 1000
-    assert usage[0]["completion"] == 16 * 10 + 200
+    assert usage[0]["prompt"] == 17 * 100 + 1000
+    assert usage[0]["completion"] == 17 * 10 + 200
     assert usage[0]["reasoning"] == 30
-    assert usage[0]["total"] == 16 * 110 + 1200
+    assert usage[0]["total"] == 17 * 110 + 1200
     assert usage[0]["source"] == "API"
 
     # terminal events

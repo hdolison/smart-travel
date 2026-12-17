@@ -11,19 +11,27 @@ from langchain_core.tools import BaseTool, StructuredTool
 
 from .config import Settings
 from .sse import EventSink
-from .tools.guards import error_json, redact_text, summarize_args, truncate_result, validate_map_tool
+from .tools.guards import (
+    error_json,
+    redact_text,
+    summarize_args,
+    truncate_result,
+    validate_map_tool,
+    validate_weather_tool,
+)
 from .tools.spec import ToolInputError, ToolSpec, ToolUpstreamError
 
 log = logging.getLogger(__name__)
 
-MCP_SOURCES = {"train", "baidu", "rollinggo"}
+MCP_SOURCES = {"train", "amap", "openmeteo", "rollinggo"}
 
 TOTAL_LIMIT_MESSAGE = "工具调用次数已达上限，请基于已有信息给出结论"
 SEARCH_LIMIT_MESSAGE = "联网搜索次数已达上限，请基于已有搜索结果回答或直接给出结论"
 FETCH_LIMIT_MESSAGE = "网页阅读次数已达上限，请基于已有内容回答"
 SOURCE_LABELS = {
     "train": "12306 火车票",
-    "baidu": "百度地图",
+    "amap": "高德地图",
+    "openmeteo": "Open-Meteo 天气",
     "rollinggo": "RollingGo 酒店与门票",
     "china-travel-kit": "china-travel-kit",
     "deepseek": "联网搜索",
@@ -118,6 +126,10 @@ class ToolRegistry:
         try:
             if spec.name.startswith("map_"):
                 guard_error = validate_map_tool(spec.name, args)
+                if guard_error is not None:
+                    return error_json(guard_error)
+            if spec.name.startswith("weather_"):
+                guard_error = validate_weather_tool(spec.name, args)
                 if guard_error is not None:
                     return error_json(guard_error)
             if spec.category == "search":

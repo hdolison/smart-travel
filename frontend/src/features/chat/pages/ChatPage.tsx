@@ -28,6 +28,13 @@ import { ModeBar } from '../components/ModeBar'
 import { Sidebar } from '../components/Sidebar'
 import { Welcome } from '../components/Welcome'
 import { fromDto, type UiMessage } from '../types'
+import {
+  abortActiveStream,
+  clearActiveController,
+  mergeLiveMessage,
+  setActiveController,
+  useLiveStreamStore,
+} from '../liveStream'
 
 function normalizeModes(modes: ChatMode[]): ChatMode[] {
   const unique = Array.from(new Set(modes))
@@ -86,11 +93,12 @@ export function ChatPage() {
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [groups, setGroups] = useState<ConversationGroup[]>([])
-  const [conversationId, setConversationId] = useState<number | null>(null)
+  const [conversationId, setConversationId] = useState<number | null>(
+    () => useLiveStreamStore.getState().live?.conversationId ?? null,
+  )
   const [messages, setMessages] = useState<UiMessage[]>([])
   const [modes, setModes] = useState<ChatMode[]>([])
   const [input, setInput] = useState('')
-  const [streaming, setStreaming] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [knowledgeOpen, setKnowledgeOpen] = useState(false)
   const [knowledgeAvailable, setKnowledgeAvailable] = useState(false)
@@ -99,7 +107,11 @@ export function ChatPage() {
   const [tourOpen, setTourOpen] = useState(false)
   const [onboardingSeen, setOnboardingSeen] = useState<boolean | null>(null)
 
-  const abortRef = useRef<AbortController | null>(null)
+  const live = useLiveStreamStore((state) => state.live)
+  const streaming = Boolean(live?.streaming && live.conversationId === conversationId)
+  const renderedMessages = mergeLiveMessage(messages, live, conversationId)
+  const currentConversationIdRef = useRef<number | null>(conversationId)
+  const followingStreamRef = useRef<boolean>(useLiveStreamStore.getState().live !== null)
   const tourShownRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement | null>(null)
 
@@ -137,6 +149,28 @@ export function ChatPage() {
   }, [refreshConversations, refreshQuota])
 
   useEffect(() => {
+    const restoringId = currentConversationIdRef.current
+    if (restoringId === null) {
+      return
+    }
+    const liveNow = useLiveStreamStore.getState().live
+    if (liveNow) {
+      setModes(normalizeModes(liveNow.assistant.modes))
+    }
+    let active = true
+    void loadMessages(restoringId)
+      .then((page) => {
+        if (active) {
+          setMessages(page.items.map(fromDto))
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
     if (onboardingSeen !== false || tourShownRef.current) {
       return
     }
@@ -153,18 +187,15 @@ export function ChatPage() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages])
-
-  const updateAssistant = (id: string, updater: (message: UiMessage) => UiMessage) => {
-    setMessages((prev) => prev.map((item) => (item.id === id ? updater(item) : item)))
-  }
+  }, [renderedMessages])
 
   const stopStream = useCallback(() => {
-    abortRef.current?.abort()
+    abortActiveStream()
   }, [])
 
   const reset = useCallback(() => {
-    abortRef.current?.abort()
+    followingStreamRef.current = false
+    currentConversationIdRef.current = null
     setConversationId(null)
     setMessages([])
     setModes([])
@@ -176,7 +207,8 @@ export function ChatPage() {
 
   const openConversation = useCallback(
     async (id: number) => {
-      abortRef.current?.abort()
+      followingStreamRef.current = false
+      currentConversationIdRef.current = id
       setConversationId(id)
       setSidebarOpen(false)
       setSearchFallback(null)
@@ -198,6 +230,11 @@ export function ChatPage() {
       try {
         await deleteConversation(id)
         setConversations((prev) => prev.filter((item) => item.id !== id))
+        const liveNow = useLiveStreamStore.getState().live
+        if (liveNow?.conversationId === id) {
+          abortActiveStream()
+          useLiveStreamStore.getState().clear()
+        }
         if (conversationId === id) {
           reset()
         }
@@ -318,6 +355,15 @@ export function ChatPage() {
     if (!text || streaming) {
       return
     }
+    const existingLive = useLiveStreamStore.getState().live
+    if (existingLive?.streaming) {
+      toast.warning('已有会话正在生成中，请等待完成或切回该会话停止')
+      return
+    }
+    const startConversationId = conversationId
+    if (existingLive && existingLive.conversationId === startConversationId) {
+      setMessages((prev) => mergeLiveMessage(prev, existingLive, startConversationId))
+    }
     const activeModes = normalizeModes(modes)
     const assistantId = `live-${Date.now()}`
     const userMessage: UiMessage = {
@@ -341,23 +387,33 @@ export function ChatPage() {
       status: 'streaming',
     }
 
-    setMessages((prev) => [...prev, userMessage, assistantMessage])
+    followingStreamRef.current = true
+    useLiveStreamStore.getState().start(assistantId, startConversationId, assistantMessage)
+    setMessages((prev) => [...prev, userMessage])
     updateInput('')
-    setStreaming(true)
     const controller = new AbortController()
-    abortRef.current = controller
+    setActiveController(controller)
+
+    const patchLive = (updater: (item: UiMessage) => UiMessage) => {
+      useLiveStreamStore.getState().update(assistantId, updater)
+    }
 
     try {
       await streamChat(
         {
-          conversationId,
+          conversationId: startConversationId,
           modes: activeModes,
           message: text,
         },
         controller.signal,
         {
           onMeta: (meta) => {
-            const isNew = conversationId === null
+            useLiveStreamStore.getState().bind(assistantId, meta.conversationId, meta.messageId)
+            if (!followingStreamRef.current) {
+              return
+            }
+            const isNew = startConversationId === null
+            currentConversationIdRef.current = meta.conversationId
             setConversationId(meta.conversationId)
             setSearchFallback(meta.searchFallback)
             setTravelKitAvailable(meta.travelKitAvailable)
@@ -366,14 +422,14 @@ export function ChatPage() {
             }
           },
           onDelta: (channel, chunk) => {
-            updateAssistant(assistantId, (item) => ({
+            patchLive((item) => ({
               ...item,
               thinking: channel === 'thinking' ? item.thinking + chunk : item.thinking,
               content: channel === 'answer' ? item.content + chunk : item.content,
             }))
           },
           onToolStart: (trace) => {
-            updateAssistant(assistantId, (item) => ({
+            patchLive((item) => ({
               ...item,
               tools: [
                 ...item.tools,
@@ -382,7 +438,7 @@ export function ChatPage() {
             }))
           },
           onToolEnd: (trace) => {
-            updateAssistant(assistantId, (item) => {
+            patchLive((item) => {
               const tools = [...item.tools]
               for (let index = tools.length - 1; index >= 0; index -= 1) {
                 const candidate = tools[index]
@@ -410,7 +466,7 @@ export function ChatPage() {
             if (!agent) {
               return
             }
-            updateAssistant(assistantId, (item) => ({
+            patchLive((item) => ({
               ...item,
               tools: [
                 ...item.tools,
@@ -426,7 +482,7 @@ export function ChatPage() {
             }))
           },
           onAgentDelta: (payload) => {
-            updateAssistant(assistantId, (item) => {
+            patchLive((item) => {
               const tools = [...item.tools]
               for (let index = tools.length - 1; index >= 0; index -= 1) {
                 const candidate = tools[index]
@@ -450,7 +506,7 @@ export function ChatPage() {
             })
           },
           onAgentEnd: (trace) => {
-            updateAssistant(assistantId, (item) => {
+            patchLive((item) => {
               const tools = [...item.tools]
               let found = false
               for (let index = tools.length - 1; index >= 0; index -= 1) {
@@ -486,10 +542,10 @@ export function ChatPage() {
             })
           },
           onButlerStatus: (payload) => {
-            updateAssistant(assistantId, (item) => ({ ...item, butler: payload }))
+            patchLive((item) => ({ ...item, butler: payload }))
           },
           onCitations: (citations) => {
-            updateAssistant(assistantId, (item) => ({ ...item, citations }))
+            patchLive((item) => ({ ...item, citations }))
           },
           onUsage: (usage) => {
             if (usage.quota && userId) {
@@ -505,10 +561,10 @@ export function ChatPage() {
             }
           },
           onDone: () => {
-            updateAssistant(assistantId, (item) => ({ ...item, status: 'done' }))
+            patchLive((item) => ({ ...item, status: 'done' }))
           },
           onError: (payload) => {
-            updateAssistant(assistantId, (item) => ({
+            patchLive((item) => ({
               ...item,
               status: 'error',
               error: payload.traceId
@@ -525,14 +581,14 @@ export function ChatPage() {
       )
     } catch (ex) {
       if (ex instanceof DOMException && ex.name === 'AbortError') {
-        updateAssistant(assistantId, (item) => ({
+        patchLive((item) => ({
           ...settleRunningAgents(item, 'cancelled'),
           status: 'stopped',
           content: item.content || '已停止生成',
         }))
       } else if (ex instanceof ApiError) {
         const detail = ex.problem.title || ex.problem.detail || ex.message
-        updateAssistant(assistantId, (item) => ({
+        patchLive((item) => ({
           ...settleRunningAgents(item, 'error'),
           status: 'error',
           error: detail,
@@ -547,7 +603,7 @@ export function ChatPage() {
           toast.error(detail)
         }
       } else {
-        updateAssistant(assistantId, (item) => ({
+        patchLive((item) => ({
           ...settleRunningAgents(item, 'error'),
           status: 'error',
           error: '网络异常，请稍后重试',
@@ -555,15 +611,16 @@ export function ChatPage() {
         toast.error('网络异常，请稍后重试')
       }
     } finally {
-      setStreaming(false)
-      abortRef.current = null
+      useLiveStreamStore.getState().finish(assistantId)
+      clearActiveController(controller)
       void refreshConversations()
       void refreshQuota()
     }
   }
 
   const handleLogout = () => {
-    abortRef.current?.abort()
+    abortActiveStream()
+    useLiveStreamStore.getState().clear()
     logout()
     navigate('/login', { replace: true })
   }
@@ -667,11 +724,11 @@ export function ChatPage() {
         </header>
 
         <div className="chat-scroll">
-          {messages.length === 0 ? (
+          {renderedMessages.length === 0 ? (
             <Welcome onPick={handleSuggestion} />
           ) : (
             <div className="message-list">
-              {messages.map((item) => (
+              {renderedMessages.map((item) => (
                 <ChatMessage key={item.id} message={item} />
               ))}
             </div>
@@ -691,7 +748,7 @@ export function ChatPage() {
                 type="info"
                 showIcon
                 className="composer-alert"
-                message="未配置联网搜索 Key，当前使用百度地点检索降级"
+                message="未配置联网搜索 Key，当前使用高德地点检索降级"
               />
             )}
             {modes.some(isTravelMode) && travelKitAvailable === false && (

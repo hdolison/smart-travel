@@ -242,7 +242,7 @@ class ChinaTravelKitClient:
             ),
             ToolSpec(
                 name="plan_itinerary",
-                description="china-travel-kit：按城市与天数生成规则化行程草案；天气/路线/实时营业状态需另查百度地图。",
+                description="china-travel-kit：按城市与天数生成规则化行程草案；天气/路线/实时营业状态需另查高德地图。",
                 schema=_empty_schema({
                     "city": {"type": "string"},
                     "days": {"type": "integer", "minimum": 1, "maximum": 14},

@@ -31,14 +31,15 @@ log = logging.getLogger(__name__)
 EXPERT_SUMMARIES = {
     "itinerary": "china-travel-kit 行程草案、景点样本、住宿区域与行前准备（依赖天气结果）",
     "transport": "12306 车票：城市车站编码、去程/返程余票与票价",
-    "map": "百度地图：目的地地理编码与未来 5 天天气；完整行程阶段仅查天气，用户确认后单独规划市内交通",
+    "map": "高德地图交通：目的地市内公交/地铁路线与坐标查询；完整行程阶段不调度，用户确认后单独规划市内交通",
+    "weather": "Open-Meteo 天气：目的地天气与未来最多 16 天预报；完整行程阶段仅查目的地天气",
     "hotel": "RollingGo 酒店搜索与详情（实时房价，依赖行程草案）",
     "ticket": "RollingGo 景点门票产品、详情与价格日历（依赖行程草案）",
     "search": "DeepSeek 联网搜索与网页读取（补充最新公开信息）",
 }
 
 HARD_DEPENDENCIES: dict[str, tuple[str, ...]] = {
-    "itinerary": ("map",),
+    "itinerary": ("weather",),
     "hotel": ("itinerary",),
     "ticket": ("itinerary",),
 }
@@ -46,7 +47,8 @@ HARD_DEPENDENCIES: dict[str, tuple[str, ...]] = {
 TRANSPORT_WORDS = ("火车票", "高铁", "动车", "车次", "12306", "去程", "返程", "单程", "车票", "怎么去", "卧铺", "二等座")
 HOTEL_WORDS = ("酒店", "住宿", "住哪", "宾馆", "民宿", "住处")
 TICKET_WORDS = ("门票", "景点票", "预约", "票价", "买票")
-MAP_WORDS = ("天气", "地图", "路线", "怎么走", "距离", "交通", "导航", "温度", "下雨")
+WEATHER_WORDS = ("天气", "温度", "气温", "下雨", "降水", "冷不冷", "热不热")
+MAP_WORDS = ("地图", "路线", "怎么走", "距离", "交通", "导航", "公交", "地铁")
 ITINERARY_WORDS = ("行程", "规划", "日游", "几天", "怎么玩", "游玩", "安排", "旅游攻略", "路线")
 SEARCH_WORDS = ("最新", "新闻", "搜索", "攻略", "近期", "评价", "推荐", "2026", "2027")
 
@@ -102,21 +104,28 @@ def _task_text(expert_id: str, request: ExpertRequest) -> str:
         return (
             f"【{label}】单独规划市内交通：根据上一轮行程按天规划目的地"
             f"{f' {city} ' if city else ''}市内公共交通，每天最多查询 1 次当天主要路线，"
-            f"只使用 model=transit 查询公交/地铁方案，禁止查询 walking/driving/riding 等其他方式，"
+            f"先用 map_geocode 将起终点景点全名转为坐标，再调用 map_directions 查询高德公交/地铁综合路线，"
+            f"禁止查询步行/驾车/骑行等其他方式，"
             f"同一路段不要重复查询，不要逐个景点逐段查询"
             f"（起终点必须是目的地市内景点全名，禁止使用出发城市作为起点；"
             f"只做市内交通规划，不要重新规划完整行程{detail}）。用户问题：{base}"
         )
     if expert_id == "map" and city:
         detail = f"；出行条件：{trip}" if trip else ""
-        if is_complete_trip(request.trip) and not city_transport:
+        return (
+            f"【{label}】查询目的地 {city} 的市内路线"
+            f"（路线起终点必须是 {city} 市内地点，出发城市仅作背景{detail}）。用户问题：{base}"
+        )
+    if expert_id == "weather" and city:
+        detail = f"；出行条件：{trip}" if trip else ""
+        if is_complete_trip(request.trip):
             return (
-                f"【{label}】查询目的地 {city} 的天气"
-                f"（本轮不规划市内路线，禁止调用 map_directions{detail}）。用户问题：{base}"
+                f"【{label}】查询目的地 {city} 的天气（未来最多 16 天预报）"
+                f"（仅查询目的地天气，不规划路线{detail}）。用户问题：{base}"
             )
         return (
-            f"【{label}】查询目的地 {city} 的天气与路线"
-            f"（路线起终点必须是 {city} 市内地点，出发城市仅作背景{detail}）。用户问题：{base}"
+            f"【{label}】查询目的地 {city} 的天气"
+            f"（天气一律以目的地为准，出发城市仅作背景{detail}）。用户问题：{base}"
         )
     if trip:
         return f"【{label}】结合出行条件（{trip}）完成：{base}"
@@ -354,7 +363,7 @@ def heuristic_plan(request: ExpertRequest, available: list[str]) -> list[Dispatc
             add("transport")
         add("hotel")
         add("ticket")
-        add("map")
+        add("weather")
         if search_available:
             add("search")
     else:
@@ -366,6 +375,8 @@ def heuristic_plan(request: ExpertRequest, available: list[str]) -> list[Dispatc
             add("hotel")
         if _has_any(message, TICKET_WORDS):
             add("ticket")
+        if _has_any(message, WEATHER_WORDS):
+            add("weather")
         if _has_any(message, MAP_WORDS):
             add("map")
         if not selected:
@@ -374,7 +385,7 @@ def heuristic_plan(request: ExpertRequest, available: list[str]) -> list[Dispatc
             elif city:
                 add("itinerary")
             else:
-                for fallback in ("itinerary", "map", "transport", "hotel", "ticket"):
+                for fallback in ("itinerary", "weather", "map", "transport", "hotel", "ticket"):
                     if fallback in available_set:
                         add(fallback)
                         break
@@ -405,11 +416,24 @@ def normalize_tasks(tasks: list[DispatchTask], request: ExpertRequest,
             text = _task_text("map", request)
         return [DispatchTask(expert="map", task=text, depends_on=[])]
     if is_complete_trip(request.trip):
-        result = [
-            DispatchTask(expert="map", task=_task_text("map", request), depends_on=task.depends_on)
-            if task.expert == "map" else task
-            for task in result
-        ]
+        has_weather = any(task.expert == "weather" for task in result)
+        converted: list[DispatchTask] = []
+        for task in result:
+            if task.expert == "map":
+                if not has_weather and "weather" in available_set:
+                    converted.append(DispatchTask(
+                        expert="weather",
+                        task=_task_text("weather", request),
+                        depends_on=[dep for dep in task.depends_on if dep != "map"],
+                    ))
+                    has_weather = True
+                continue
+            deps = ["weather" if dep == "map" else dep for dep in task.depends_on]
+            if task.expert == "itinerary" and "weather" in available_set and "weather" not in deps:
+                deps.append("weather")
+            text = _task_text("weather", request) if task.expert == "weather" else task.task
+            converted.append(DispatchTask(expert=task.expert, task=text, depends_on=deps))
+        result = converted
     return _apply_single_trip_constraints(result, request)
 
 
@@ -473,7 +497,7 @@ def _planner_conditions(request: ExpertRequest, single_trip: bool = False,
         parts.append(
             "[市内交通确认] 用户已确认需要规划市内交通：本轮只安排 map 一个助手，"
             "基于上一轮行程按天规划目的地市内公共交通，每天最多查询 1 次主要路线、"
-            "只查公共交通（model=transit），禁止查询步行/驾车等其他方式，不要逐个景点逐段查询；"
+            "只查公交/地铁综合路线（先用 map_geocode 转坐标再调 map_directions），禁止查询步行/驾车等其他方式，不要逐个景点逐段查询；"
             "tasks 只包含 map，不要安排 itinerary/transport/hotel/ticket/search 等其他助手，"
             "不要重新规划完整行程，也不要按往返交通占用天数拒绝。"
         )

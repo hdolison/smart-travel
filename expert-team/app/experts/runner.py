@@ -87,14 +87,21 @@ def build_expert_messages(definition: ExpertDef, task: str, request: ExpertReque
     destination = (request.trip.city or "").strip() if request.trip and request.trip.city else ""
     if definition.id == "map" and destination:
         context_parts.append(
-            f"【目的地约束】天气与市内路线一律以目的地 {destination} 为准；"
+            f"【目的地约束】市内路线一律以目的地 {destination} 为准；"
             f"市内路线的 origin/destination 必须是 {destination} 市内地点，"
             "出发城市仅作背景，禁止作为市内路线 origin。"
         )
-    if definition.id == "map" and not city_transport and _is_complete_trip(request):
+    if definition.id == "weather" and destination:
         context_parts.append(
-            "【天气任务约束】完整行程汇总阶段只查询目的地天气，只调用 map_geocode + map_weather；"
-            "禁止调用 map_directions 规划市内路线或景点间交通。"
+            f"【目的地约束】天气一律以目的地 {destination} 为准，禁止用出发城市代替；"
+            f"weather_search_locations 的 query 使用 {destination} 的英文城市名（可带国名），"
+            "禁止直接把中文城市名传给该工具。"
+        )
+    if definition.id == "weather" and _is_complete_trip(request):
+        context_parts.append(
+            "【天气任务约束】完整行程汇总阶段只查询目的地天气：先调用 weather_search_locations"
+            "（query=英文城市名）获取坐标，再调用 weather_forecast（days 最多 16，按需覆盖行程日期）；"
+            "禁止调用 map_* 工具，禁止规划路线或市内交通。"
         )
     if city_transport:
         previous = extract_itinerary_plan(
@@ -104,8 +111,9 @@ def build_expert_messages(definition: ExpertDef, task: str, request: ExpertReque
         if previous:
             context_parts.append(f"【上一轮行程方案】\n{previous}")
         context_parts.append(
-            "【市内交通专项】本轮按天做目的地市内公共交通规划：map_directions 只能使用 model=transit，"
-            "每天最多调用 1 次查询当天主要公交/地铁路线，禁止查询 walking/driving/riding 等其他方式；"
+            "【市内交通专项】本轮按天做目的地市内公共交通规划：先用 map_geocode 将起终点景点全名转为 经度,纬度 坐标，"
+            "再调用 map_directions（origin/destination=坐标，city=cityd=目的地城市）；"
+            "每天最多调用 1 次 map_directions 查询当天主要公交/地铁路线，禁止查询 walking/driving/riding 等其他方式；"
             "起终点只使用上一轮行程方案中的目的地市内景点全名；"
             "不要重新规划完整行程，不要查询车票、酒店、门票、天气或搜索。"
         )

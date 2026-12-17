@@ -17,8 +17,10 @@ class Settings(BaseSettings):
     tool_compress_enabled: bool = True
     tool_compress_max_tokens: int = 4096
     train_mcp_url: str = "http://train-mcp:8080"
-    baidu_mcp_url: str = "https://mcp.map.baidu.com"
-    baidu_map_ak: str = ""
+    amap_mcp_url: str = "https://mcp.amap.com"
+    amap_mcp_key: str = ""
+    openmeteo_mcp_enabled: bool = False
+    openmeteo_mcp_url: str = "http://openmeteo-mcp:8000/mcp"
     rollinggo_mcp_enabled: bool = False
     rollinggo_mcp_url: str = "https://mcp.rollinggo.cn"
     rollinggo_mcp_endpoint: str = "/mcp"

@@ -6,20 +6,28 @@ from urllib.parse import quote
 from langchain_core.tools import BaseTool
 
 from ..config import Settings
-from .names import ROLLINGGO_ALLOWED, TRAIN_ALLOWED, is_baidu_allowed
+from .names import (
+    AMAP_TOOL_ALIASES,
+    ROLLINGGO_ALLOWED,
+    TRAIN_ALLOWED,
+    WEATHER_TOOL_ALIASES,
+    is_amap_allowed,
+)
 from .spec import ToolSpec
 
 log = logging.getLogger(__name__)
 
 MCP_ERROR_MESSAGES = {
     "train": "12306 火车票工具调用失败，请说明限制或改用其他工具",
-    "baidu": "百度地图工具调用失败，请说明限制或改用其他工具",
+    "amap": "高德地图工具调用失败，请说明限制或改用其他工具",
+    "openmeteo": "Open-Meteo 天气工具调用失败，请说明限制或改用其他工具",
     "rollinggo": "RollingGo 酒店与门票工具调用失败，请说明限制或改用其他工具",
 }
 
 DEFAULT_DESCRIPTIONS = {
     "train": "12306 火车票工具",
-    "baidu": "百度地图工具",
+    "amap": "高德地图工具",
+    "openmeteo": "Open-Meteo 天气工具",
     "rollinggo": "RollingGo 酒店与门票工具",
 }
 
@@ -35,15 +43,27 @@ def build_connections(settings: Settings) -> dict[str, dict[str, Any]]:
         "timeout": settings.mcp_timeout_seconds,
         "sse_read_timeout": max(60.0, settings.mcp_timeout_seconds * 3),
     }
-    ak = settings.baidu_map_ak.strip()
-    if ak:
-        endpoint = settings.baidu_mcp_url.rstrip("/") + "/mcp?ak=" + quote(ak, safe="")
-        connections["baidu"] = {
+    key = settings.amap_mcp_key.strip()
+    if key:
+        endpoint = settings.amap_mcp_url.rstrip("/") + "/mcp?key=" + quote(key, safe="")
+        connections["amap"] = {
             "transport": "streamable_http",
             "url": endpoint,
             "timeout": settings.mcp_timeout_seconds,
             "sse_read_timeout": settings.mcp_timeout_seconds,
         }
+    if settings.openmeteo_mcp_enabled:
+        endpoint = settings.openmeteo_mcp_url.strip()
+        if endpoint:
+            endpoint = endpoint.rstrip("/")
+            if not endpoint.endswith("/mcp"):
+                endpoint = endpoint + "/mcp"
+            connections["openmeteo"] = {
+                "transport": "streamable_http",
+                "url": endpoint,
+                "timeout": settings.mcp_timeout_seconds,
+                "sse_read_timeout": settings.mcp_timeout_seconds,
+            }
     token = settings.rollinggo_mcp_token.strip()
     if settings.rollinggo_mcp_enabled and token:
         endpoint = (settings.rollinggo_mcp_url.rstrip("/") + "/"
@@ -62,10 +82,16 @@ def canonical_name(group: str, name: str) -> str | None:
     if group == "train":
         canonical = (name or "").replace("-", "_")
         return canonical if canonical in TRAIN_ALLOWED else None
-    if group == "baidu":
-        return name if is_baidu_allowed(name) else None
+    if group == "amap":
+        if name in AMAP_TOOL_ALIASES:
+            return AMAP_TOOL_ALIASES[name]
+        return name if name in AMAP_TOOL_ALIASES.values() else None
     if group == "rollinggo":
         return name if name in ROLLINGGO_ALLOWED else None
+    if group == "openmeteo":
+        if name in WEATHER_TOOL_ALIASES:
+            return WEATHER_TOOL_ALIASES[name]
+        return name if name in WEATHER_TOOL_ALIASES.values() else None
     return None
 
 
@@ -112,7 +138,7 @@ async def load_mcp_group(group: str, settings: Settings,
 async def load_mcp_tools(settings: Settings,
                          client_factory: Callable[[dict[str, Any]], Any] | None = None
                          ) -> dict[str, dict[str, BaseTool]]:
-    groups = ("train", "baidu", "rollinggo")
+    groups = ("train", "amap", "openmeteo", "rollinggo")
     results = await asyncio.gather(
         *(load_mcp_group(group, settings, client_factory) for group in groups)
     )

@@ -17,41 +17,79 @@ from app.tools.guards import (
     summarize_args,
     truncate_result,
     validate_map_tool,
+    validate_weather_tool,
 )
 from app.tools.deepseek import DeepSeekClient, validate_url
 
 
-def test_map_weather_guard_blocks_call_without_location():
+def test_weather_search_guard_rejects_chinese_query_without_invoking_backend():
     calls = []
 
     async def scenario():
         settings = make_settings()
         sink = RecordingSink()
-        spec = fake_spec("map_weather", calls=calls, source="baidu")
+        spec = fake_spec("weather_search_locations", calls=calls, source="openmeteo")
         registry = ToolRegistry(settings, [spec], sink)
-        tool = registry.build_tools(["map_weather"])[0]
-        result = await tool.ainvoke({"query": "长沙天气"})
-        return result, sink
+        tool = registry.build_tools(["weather_search_locations"])[0]
+        chinese = await tool.ainvoke({"query": "长沙"})
+        missing = await tool.ainvoke({})
+        valid = await tool.ainvoke({"query": "Changsha", "limit": 1})
+        return chinese, missing, valid, sink
 
-    result, sink = asyncio.run(scenario())
-    assert "map_weather 需要 6 位 district_id 或 location" in result
-    assert calls == []
-    assert sink.names() == ["tool_start", "tool_end"]
-    assert sink.of("tool_end")[0]["ok"] is False
+    chinese, missing, valid, sink = asyncio.run(scenario())
+    assert "必须使用英文城市名" in chinese
+    assert "weather_search_locations 需要 query" in missing
+    assert "Changsha" in valid
+    assert len(calls) == 1
+    assert calls[0][1] == {"query": "Changsha", "limit": 1}
+    assert sink.names() == ["tool_start", "tool_end"] * 3
 
 
-def test_map_weather_guard_allows_location_and_district():
-    assert validate_map_tool("map_weather", {"location": "112.9,28.2"}) is None
-    assert validate_map_tool("map_weather", {"district_id": "430100"}) is None
-    assert validate_map_tool("map_weather", {"district_id": " "}) is not None
+def test_weather_guards_validate_locations_and_forecast_params():
+    assert validate_weather_tool("weather_search_locations", {"query": "Changsha"}) is None
+    assert validate_weather_tool("weather_search_locations", {"query": "Shantou, China"}) is None
+    assert validate_weather_tool("weather_search_locations", {"query": " "}) is not None
+    assert validate_weather_tool("weather_search_locations", {"query": "长沙"}) is not None
+    assert validate_weather_tool("weather_forecast", {
+        "latitude": 28.1987, "longitude": 112.9709, "days": 16,
+    }) is None
+    assert validate_weather_tool("weather_forecast", {
+        "latitude": 28.1987, "longitude": 112.9709,
+    }) is None
+    assert validate_weather_tool("weather_forecast", {
+        "latitude": 28.1987, "longitude": 112.9709, "days": 17,
+    }) is not None
+    assert validate_weather_tool("weather_forecast", {
+        "latitude": 28.1987, "longitude": 112.9709, "days": 0,
+    }) is not None
+    assert validate_weather_tool("weather_forecast", {
+        "latitude": 28.1987, "longitude": 112.9709, "days": 1.5,
+    }) is not None
+    assert validate_weather_tool("weather_forecast", {
+        "latitude": 28.1987, "longitude": 112.9709, "days": "many",
+    }) is not None
+    assert validate_weather_tool("weather_forecast", {"latitude": 28.1987}) is not None
+    assert validate_weather_tool("weather_forecast", {"latitude": 91, "longitude": 112.9}) is not None
+    assert validate_weather_tool("weather_current", {
+        "latitude": 28.1987, "longitude": 112.9709,
+    }) is None
+    assert validate_weather_tool("weather_current", {"latitude": -181, "longitude": 0}) is not None
+    assert validate_weather_tool("weather_current", {}) is not None
 
 
 def test_map_other_guards():
-    assert validate_map_tool("map_road_traffic", {}) is not None
-    assert validate_map_tool("map_road_traffic", {"model": "road"}) is None
-    assert validate_map_tool("map_directions", {"origin": "a"}) is not None
-    assert validate_map_tool("map_directions", {"origin": "a", "destination": "b"}) is None
+    assert validate_map_tool("map_geocode", {}) is not None
     assert validate_map_tool("map_geocode", {"address": "长沙"}) is None
+    assert validate_map_tool("map_directions", {"origin": "a"}) is not None
+    assert validate_map_tool("map_directions", {"origin": "a", "destination": "b"}) is not None
+    assert validate_map_tool("map_directions", {
+        "origin": "112.9,28.2", "destination": "112.9,28.3", "city": "长沙", "cityd": "长沙",
+    }) is None
+    assert validate_map_tool("map_directions", {
+        "origin": "112.9,28.2", "destination": "112.9,28.3",
+    }) is not None
+    assert validate_map_tool("map_ip_location", {}) is not None
+    assert validate_map_tool("map_ip_location", {"ip": "1.1.1.1"}) is None
     assert parse_args("{not json")[1] is not None
 
 
@@ -135,39 +173,55 @@ def test_tool_result_compressor_uses_configured_small_model_and_keeps_all_days()
 
 def test_slim_map_directions_result_strips_paths_and_skips_small_model():
     inner = {
-        "status": 0,
-        "message": "ok",
-        "result": {
-            "origin": {"lng": 112.9, "lat": 28.1},
-            "destination": {"lng": 112.9, "lat": 28.2},
-            "routes": [{
-                "distance": 2853,
-                "duration": 1705,
-                "price": 2,
-                "steps": [[{
-                    "distance": 1171,
-                    "duration": 120,
-                    "type": 2,
-                    "instruction": "乘坐地铁8号线",
-                    "path": "112.957,28.199;" * 500,
-                    "start_location": {"lng": 112.9, "lat": 28.1},
-                    "vehicle": {"name": "8号线", "start_name": "岳麓山站",
-                                "end_name": "橘子洲站", "stop_num": 2, "line_id": ""},
-                }]],
-            }],
-            "taxi": {"detail": [{"total_price": 21}], "remark": "x" * 1000},
-        },
+        "origin": "112.9,28.1",
+        "destination": "112.9,28.2",
+        "distance": "2853",
+        "transits": [{
+            "duration": "1705",
+            "walking_distance": "300",
+            "segments": [
+                {
+                    "walking": {
+                        "origin": "112.9,28.1",
+                        "destination": "112.95,28.19",
+                        "distance": "300",
+                        "duration": "240",
+                        "steps": [{
+                            "instruction": "步行300米到地铁站",
+                            "road": "",
+                            "distance": "300",
+                            "action": "直行",
+                            "assistant_action": "",
+                        }],
+                    },
+                    "bus": {"buslines": [{
+                        "name": "地铁8号线",
+                        "distance": "2500",
+                        "duration": "900",
+                        "departure_stop": {"name": "岳麓山站"},
+                        "arrival_stop": {"name": "橘子洲站"},
+                        "via_stops": [{"name": "x"}] * 20,
+                        "polyline": "112.957,28.199;" * 500,
+                    }]},
+                },
+                {"entrance": {"name": "A口"}},
+            ],
+        }],
+        "taxi": {"detail": [{"total_price": 21}], "remark": "x" * 1000},
     }
     raw = json.dumps([{"type": "text", "text": json.dumps(inner, ensure_ascii=False)}],
                      ensure_ascii=False)
     slim = slim_map_directions_result(raw)
     parsed = json.loads(slim)
-    route = parsed["result"]["routes"][0]
-    assert route["distance"] == 2853 and route["duration"] == 1705
-    assert route["steps"][0][0]["instruction"] == "乘坐地铁8号线"
-    assert route["steps"][0][0]["vehicle"]["start_name"] == "岳麓山站"
-    assert "taxi" not in parsed["result"]
-    assert "path" not in slim and "112.957" not in slim
+    transit = parsed["transits"][0]
+    assert transit["duration"] == "1705" and transit["walking_distance"] == "300"
+    walking = transit["segments"][0]["walking"]
+    assert walking["steps"][0]["instruction"] == "步行300米到地铁站"
+    bus_line = transit["segments"][0]["bus"][0]
+    assert bus_line["name"] == "地铁8号线"
+    assert bus_line["departure_stop"] == "岳麓山站"
+    assert transit["segments"][1]["entrance"] == "A口"
+    assert "taxi" not in parsed and "polyline" not in slim and "112.957" not in slim
     assert len(slim) < len(raw)
 
     async def scenario():
@@ -180,7 +234,8 @@ def test_slim_map_directions_result_strips_paths_and_skips_small_model():
         return await compressor.compress("map_directions", raw)
 
     result = asyncio.run(scenario())
-    assert json.loads(result)["result"]["routes"][0]["steps"][0][0]["instruction"] == "乘坐地铁8号线"
+    bus = json.loads(result)["transits"][0]["segments"][0]["bus"][0]
+    assert bus["name"] == "地铁8号线"
 
 
 def test_slim_itinerary_result_keeps_all_days_and_spots():
@@ -207,11 +262,13 @@ def test_slim_itinerary_result_keeps_all_days_and_spots():
 
 
 def test_redact_text_hides_keys_and_bearer_tokens():
-    raw = '{"ak=SECRETAK","api_key":"my-key","Authorization":"Bearer abc.def","token": "tok123"}'
+    raw = ('{"ak=SECRETAK","api_key":"my-key","Authorization":"Bearer abc.def","token": "tok123"}'
+           ' https://mcp.amap.com/mcp?key=SECRETAMAPKEY&x=1')
     redacted = redact_text(raw)
-    for secret in ("SECRETAK", "my-key", "abc.def", "tok123"):
+    for secret in ("SECRETAK", "my-key", "abc.def", "tok123", "SECRETAMAPKEY"):
         assert secret not in redacted
     assert "Bearer ***" in redacted
+    assert "key=***" in redacted
     assert "***" in redacted
 
 

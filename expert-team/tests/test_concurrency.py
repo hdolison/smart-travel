@@ -40,16 +40,16 @@ def test_independent_experts_run_concurrently_and_stream_interleaved():
     sink = RecordingSink()
     registry = ToolRegistry(settings, [
         fake_spec("get_tickets", source="train"),
-        fake_spec("map_geocode", source="baidu"),
+        fake_spec("weather_search_locations", source="openmeteo"),
     ], sink)
     usage = usage_meta(20, 5)
     sub_model = RoutedChatModel({
         "planner": [ai_text(json.dumps({"tasks": [
             {"expert": "transport", "task": "查火车票"},
-            {"expert": "map", "task": "查长沙天气"},
+            {"expert": "weather", "task": "查长沙天气"},
         ]}), usage=usage)],
         "transport": [Slow(0.06, ai_text("车票结果", usage=usage))],
-        "map": [Slow(0.06, ai_text("天气结果", usage=usage))],
+        "weather": [Slow(0.06, ai_text("天气结果", usage=usage))],
     })
     synth_model = FakeChatModel(stream_chunks=[
         FakeChunk(content="车票与天气结果汇总。", usage_metadata=usage_meta(30, 10)),
@@ -61,9 +61,9 @@ def test_independent_experts_run_concurrently_and_stream_interleaved():
     asyncio.run(execute_expert_stream(request, deps))
 
     positions = _event_positions(sink)
-    first_end = min(positions[("agent_end", "transport")], positions[("agent_end", "map")])
+    first_end = min(positions[("agent_end", "transport")], positions[("agent_end", "weather")])
     assert positions[("agent_start", "transport")] < first_end
-    assert positions[("agent_start", "map")] < first_end
+    assert positions[("agent_start", "weather")] < first_end
     assert all(d["ok"] for d in sink.of("agent_end"))
     assert "车票与天气结果汇总" in sink.of("delta")[-1]["text"]
 
@@ -76,15 +76,15 @@ def test_weather_finishes_before_itinerary_and_itinerary_receives_weather():
     sink = RecordingSink()
     registry = ToolRegistry(settings, [
         fake_spec("plan_itinerary", source="china-travel-kit"),
-        fake_spec("map_geocode", source="baidu"),
+        fake_spec("weather_search_locations", source="openmeteo"),
     ], sink)
     usage = usage_meta(20, 5)
     sub_model = RoutedChatModel({
         "planner": [ai_text(json.dumps({"tasks": [
             {"expert": "itinerary", "task": "规划行程"},
-            {"expert": "map", "task": "查长沙天气"},
+            {"expert": "weather", "task": "查长沙天气"},
         ]}, ensure_ascii=False), usage=usage)],
-        "map": [Slow(0.05, ai_text("长沙三天晴", usage=usage))],
+        "weather": [Slow(0.05, ai_text("长沙三天晴", usage=usage))],
         "itinerary": [Slow(0.02, ai_text("D1 岳麓山", usage=usage))],
     })
     synth_model = FakeChatModel(stream_chunks=[
@@ -97,7 +97,7 @@ def test_weather_finishes_before_itinerary_and_itinerary_receives_weather():
     asyncio.run(execute_expert_stream(request, deps))
 
     positions = _event_positions(sink)
-    assert positions[("agent_end", "map")] < positions[("agent_start", "itinerary")]
+    assert positions[("agent_end", "weather")] < positions[("agent_start", "itinerary")]
     itinerary_model = sub_model.models["itinerary"]
     system_text = itinerary_model.stream_messages[0].content
     assert "天气助手结论" in system_text
@@ -111,16 +111,16 @@ def test_cancellation_marks_all_running_experts_cancelled():
         sink = RecordingSink()
         registry = ToolRegistry(settings, [
             fake_spec("get_tickets", source="train"),
-            fake_spec("map_geocode", source="baidu"),
+            fake_spec("weather_search_locations", source="openmeteo"),
         ], sink)
         usage = usage_meta(10, 2)
         sub_model = RoutedChatModel({
             "planner": [ai_text(json.dumps({"tasks": [
                 {"expert": "transport", "task": "查火车票"},
-                {"expert": "map", "task": "查天气"},
+                {"expert": "weather", "task": "查天气"},
             ]}), usage=usage)],
             "transport": [Slow(5, ai_text("车票结果", usage=usage))],
-            "map": [Slow(5, ai_text("天气结果", usage=usage))],
+            "weather": [Slow(5, ai_text("天气结果", usage=usage))],
         })
         synth_model = FakeChatModel(stream_chunks=[FakeChunk(content="汇总")])
         deps = TeamDependencies(
@@ -140,6 +140,6 @@ def test_cancellation_marks_all_running_experts_cancelled():
 
     sink = asyncio.run(scenario())
     ends = sink.of("agent_end")
-    assert {d["agent"] for d in ends} == {"transport", "map"}
+    assert {d["agent"] for d in ends} == {"transport", "weather"}
     assert all(d["status"] == "cancelled" for d in ends)
     assert "done" not in sink.names()

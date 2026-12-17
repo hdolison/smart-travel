@@ -18,7 +18,7 @@ class ModeRouterTest {
 
     private static final Set<String> ALL_TOOLS = Set.of(
             "deepseek_web_search", "deepseek_read_url",
-            "map_geocode", "map_weather", "map_directions",
+            "map_geocode", "weather_forecast", "map_directions",
             "search_spots", "plan_itinerary", "list_covered_cities");
 
     @Test
@@ -52,7 +52,7 @@ class ModeRouterTest {
 
         assertThat(plan.toolNames()).containsExactlyInAnyOrder(
                 "deepseek_web_search", "deepseek_read_url",
-                "map_geocode", "map_weather", "map_directions",
+                "map_geocode", "weather_forecast", "map_directions",
                 "search_spots", "plan_itinerary", "list_covered_cities");
         assertThat(plan.thinking()).isFalse();
         assertThat(plan.searchFallback()).isFalse();
@@ -123,16 +123,16 @@ class ModeRouterTest {
     void expertTeamTravelKitAvailabilityReflectsCatalog() {
         assertThat(router(Set.of("search_spots")).resolve(List.of("EXPERT_TEAM")).travelKitAvailable())
                 .isTrue();
-        assertThat(router(Set.of("map_weather")).resolve(List.of("EXPERT_TEAM")).travelKitAvailable())
+        assertThat(router(Set.of("weather_forecast")).resolve(List.of("EXPERT_TEAM")).travelKitAvailable())
                 .isFalse();
     }
 
     @Test
     void travelKitAvailabilityReflectsCatalog() {
-        ModeRouter router = router(Set.of("map_weather", "search_spots"));
+        ModeRouter router = router(Set.of("weather_forecast", "search_spots"));
 
         assertThat(router.resolve(List.of("SMART_TRAVEL")).travelKitAvailable()).isTrue();
-        assertThat(router(Set.of("map_weather")).resolve(List.of("SMART_TRAVEL")).travelKitAvailable())
+        assertThat(router(Set.of("weather_forecast")).resolve(List.of("SMART_TRAVEL")).travelKitAvailable())
                 .isFalse();
     }
 
@@ -150,7 +150,7 @@ class ModeRouterTest {
         search.setPromptAppend("search prompt");
 
         AppProperties.Mode travel = new AppProperties.Mode();
-        travel.setTools(List.of("map_geocode", "map_weather", "map_directions",
+        travel.setTools(List.of("map_geocode", "weather_forecast", "map_directions",
                 "search_spots", "plan_itinerary", "list_covered_cities"));
         travel.setPromptAppend("travel prompt");
 

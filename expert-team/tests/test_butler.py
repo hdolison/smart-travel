@@ -30,18 +30,19 @@ def complete_request(**overrides):
     return ExpertRequest.model_validate(data)
 
 
-ALL_EXPERTS = ["itinerary", "transport", "hotel", "ticket", "map", "search"]
+ALL_EXPERTS = ["itinerary", "transport", "hotel", "ticket", "map", "weather", "search"]
+COMPLETE_TRIP_EXPERTS = ["itinerary", "transport", "hotel", "ticket", "weather", "search"]
 
 
 def test_parse_plan_text_accepts_plain_and_fenced_json():
     plain = parse_plan_text('{"tasks":[{"expert":"hotel","task":"查酒店"}]}')
     assert plain is not None and plain.tasks[0].expert == "hotel"
-    fenced = parse_plan_text('```json\n{"tasks":[{"expert":"map","task":"查天气"}]}\n```')
-    assert fenced is not None and fenced.tasks[0].expert == "map"
+    fenced = parse_plan_text('```json\n{"tasks":[{"expert":"weather","task":"查天气"}]}\n```')
+    assert fenced is not None and fenced.tasks[0].expert == "weather"
     rejected = parse_plan_text('{"rejected":true,"reason":"天数不足","tasks":[]}')
     assert rejected is not None and rejected.rejected is True and rejected.reason == "天数不足"
-    with_deps = parse_plan_text('{"tasks":[{"expert":"itinerary","task":"x","dependsOn":["map"]}]}')
-    assert with_deps is not None and with_deps.tasks[0].depends_on == ["map"]
+    with_deps = parse_plan_text('{"tasks":[{"expert":"itinerary","task":"x","dependsOn":["weather"]}]}')
+    assert with_deps is not None and with_deps.tasks[0].depends_on == ["weather"]
     assert parse_plan_text("not json") is None
     assert parse_plan_text("") is None
 
@@ -101,18 +102,23 @@ def test_complete_trip_keeps_selected_subset_and_dependencies_between_selected_o
     assert deps == {"itinerary": [], "hotel": ["itinerary"]}
 
 
-def test_complete_trip_keeps_planner_map_task_selected_but_forces_weather_only():
+def test_complete_trip_converts_legacy_map_weather_task_to_weather_expert():
     request = complete_request()
     model_content = json.dumps({"tasks": [
+        {"expert": "itinerary", "task": "先排行程", "dependsOn": ["map"]},
         {"expert": "map", "task": "查询长沙天气与路线"},
     ]}, ensure_ascii=False)
     model = FakeChatModel([ai_text(model_content)])
     decision = asyncio.run(
         plan_tasks(request, ALL_EXPERTS, model, UsageTracker(), 1.0)
     )
-    assert [task.expert for task in decision.tasks] == ["map"]
-    assert "查询目的地 长沙 的天气" in decision.tasks[0].task
-    assert "禁止调用 map_directions" in decision.tasks[0].task
+    assert [task.expert for task in decision.tasks] == ["itinerary", "weather"]
+    weather = next(task for task in decision.tasks if task.expert == "weather")
+    assert "查询目的地 长沙 的天气" in weather.task
+    assert "仅查询目的地天气" in weather.task
+    assert "不规划路线" in weather.task
+    deps = {task.expert: task.depends_on for task in decision.tasks}
+    assert deps["itinerary"] == ["weather"]
 
 
 def test_plan_tasks_invalid_json_uses_heuristic_fallback():
@@ -123,8 +129,8 @@ def test_plan_tasks_invalid_json_uses_heuristic_fallback():
     )
     assert decision.fallback is True
     assert decision.rejected is False
-    assert [task.expert for task in decision.tasks] == ALL_EXPERTS
-    assert {task.expert: task.depends_on for task in decision.tasks}["itinerary"] == ["map"]
+    assert [task.expert for task in decision.tasks] == COMPLETE_TRIP_EXPERTS
+    assert {task.expert: task.depends_on for task in decision.tasks}["itinerary"] == ["weather"]
 
 
 def test_plan_tasks_timeout_uses_heuristic_fallback():
@@ -289,21 +295,27 @@ def test_map_expert_gets_destination_only_route_constraint():
     })
     messages = build_expert_messages(EXPERT_DEFS["map"], "查汕头市内路线", request, "")
     system = messages[0].content
-    assert "【目的地约束】天气与市内路线一律以目的地 汕头 为准" in system
+    assert "【目的地约束】市内路线一律以目的地 汕头 为准" in system
     assert "禁止作为市内路线 origin" in system
+    assert "【天气任务约束】" not in system
 
 
-def test_map_expert_main_plan_weather_only_constraint():
+def test_weather_expert_main_plan_weather_only_constraint():
     from app.experts.definitions import EXPERT_DEFS
     from app.experts.runner import build_expert_messages
 
     request = complete_request()
     messages = build_expert_messages(
-        EXPERT_DEFS["map"], "查询目的地 长沙 的天气（本轮不规划市内路线）", request, "",
+        EXPERT_DEFS["weather"], "查询目的地 长沙 的天气（仅查询目的地天气，不规划路线）", request, "",
     )
     system = messages[0].content
+    assert "Open-Meteo 天气助手" in system
+    assert "【目的地约束】天气一律以目的地 长沙 为准" in system
+    assert "英文城市名" in system
     assert "【天气任务约束】" in system
-    assert "禁止调用 map_directions" in system
+    assert "weather_search_locations" in system
+    assert "weather_forecast" in system
+    assert "禁止调用 map_*" in system
 
 
 def test_map_expert_city_transport_follow_up_gets_previous_plan():
@@ -437,7 +449,7 @@ def test_normalize_tasks_city_transport_filters_other_experts_and_defaults_task(
     assert "单独规划市内交通" in tasks[0].task
 
 
-def test_heuristic_plan_city_transport_only_selects_map_and_map_main_plan_is_weather_only():
+def test_heuristic_plan_city_transport_only_selects_map_and_main_plan_uses_weather_expert():
     history = [
         HistoryMessage(role="user", content="帮我规划长沙三天游"),
         HistoryMessage(
@@ -455,37 +467,38 @@ def test_heuristic_plan_city_transport_only_selects_map_and_map_main_plan_is_wea
 
     main_request = complete_request()
     main_tasks = heuristic_plan(main_request, ALL_EXPERTS)
-    map_task = next(task for task in main_tasks if task.expert == "map")
-    assert "查询目的地 长沙 的天气" in map_task.task
-    assert "本轮不规划市内路线" in map_task.task
-    assert "禁止调用 map_directions" in map_task.task
+    assert "map" not in [task.expert for task in main_tasks]
+    weather_task = next(task for task in main_tasks if task.expert == "weather")
+    assert "查询目的地 长沙 的天气" in weather_task.task
+    assert "未来最多 16 天预报" in weather_task.task
+    assert "不规划路线" in weather_task.task
 
 
 def test_resolve_dependencies_keeps_declared_edges_and_drops_cycles():
     tasks = [
-        DispatchTask(expert="itinerary", task="行程", depends_on=["map"]),
-        DispatchTask(expert="map", task="天气", depends_on=["itinerary"]),
+        DispatchTask(expert="itinerary", task="行程", depends_on=["weather"]),
+        DispatchTask(expert="weather", task="天气", depends_on=["itinerary"]),
         DispatchTask(expert="hotel", task="酒店", depends_on=["itinerary", "unknown"]),
         DispatchTask(expert="transport", task="车票", depends_on=["itinerary"]),
         DispatchTask(expert="search", task="搜索", depends_on=["transport"]),
     ]
     resolved = resolve_dependencies(tasks)
     deps = {task.expert: task.depends_on for task in resolved}
-    assert deps["itinerary"] == ["map"]
-    assert deps["map"] == []
+    assert deps["itinerary"] == ["weather"]
+    assert deps["weather"] == []
     assert deps["hotel"] == ["itinerary"]
     assert deps["transport"] == ["itinerary"]
     assert deps["search"] == ["transport"]
 
 
-def test_resolve_dependencies_adds_hard_map_before_itinerary():
+def test_resolve_dependencies_adds_hard_weather_before_itinerary():
     tasks = [
         DispatchTask(expert="itinerary", task="行程"),
-        DispatchTask(expert="map", task="天气"),
+        DispatchTask(expert="weather", task="天气"),
         DispatchTask(expert="transport", task="车票"),
     ]
     deps = {task.expert: task.depends_on for task in resolve_dependencies(tasks)}
-    assert deps == {"itinerary": ["map"], "map": [], "transport": []}
+    assert deps == {"itinerary": ["weather"], "weather": [], "transport": []}
 
 
 def test_heuristic_plan_selects_only_needed_experts_for_simple_questions():
@@ -494,7 +507,8 @@ def test_heuristic_plan_selects_only_needed_experts_for_simple_questions():
         return [task.expert for task in heuristic_plan(request, ALL_EXPERTS)]
 
     assert experts("长沙到广州还有高铁票吗") == ["transport"]
-    assert experts("长沙明天天气怎么样") == ["map"]
+    assert experts("长沙明天天气怎么样") == ["weather"]
+    assert experts("长沙五一广场到岳麓山怎么走") == ["map"]
     assert experts("五一广场附近酒店推荐") == ["hotel"]
     assert experts("岳麓山门票多少钱") == ["ticket"]
     assert experts("长沙三日游怎么安排") == ["itinerary"]
@@ -505,8 +519,8 @@ def test_heuristic_plan_excludes_unavailable_experts_and_transport_when_same_cit
     request = complete_request()
     request.trip = TripPlan(departureCity="长沙", city="长沙", startDate="2026-12-20",
                             endDate="2026-12-22")
-    tasks = heuristic_plan(request, ["itinerary", "transport", "map"])
-    assert [task.expert for task in tasks] == ["itinerary", "map"]
+    tasks = heuristic_plan(request, ["itinerary", "transport", "map", "weather"])
+    assert [task.expert for task in tasks] == ["itinerary", "weather"]
     tasks = heuristic_plan(request, ["itinerary", "hotel"])
     assert [task.expert for task in tasks] == ["itinerary", "hotel"]
 
@@ -529,11 +543,11 @@ def test_plan_tasks_extracts_trip_from_natural_language():
             "interests": ["美食", "亲子"],
         },
         "tasks": [
-            {"expert": "itinerary", "task": "规划长沙三日行程", "dependsOn": ["map"]},
+            {"expert": "itinerary", "task": "规划长沙三日行程", "dependsOn": ["weather"]},
             {"expert": "transport", "task": "查广州到长沙往返车票"},
             {"expert": "hotel", "task": ""},
             {"expert": "ticket", "task": "查岳麓山门票"},
-            {"expert": "map", "task": "查长沙天气"},
+            {"expert": "weather", "task": "查长沙天气"},
         ],
     }, ensure_ascii=False)
     model = FakeChatModel([ai_text(model_content, usage=usage_meta(80, 20))])
@@ -550,7 +564,7 @@ def test_plan_tasks_extracts_trip_from_natural_language():
     assert trip.pace == "relaxed"
     assert trip.interests == ["美食", "亲子"]
     tasks = decision.tasks
-    assert [task.expert for task in tasks] == ["itinerary", "transport", "hotel", "ticket", "map"]
+    assert [task.expert for task in tasks] == ["itinerary", "transport", "hotel", "ticket", "weather"]
     hotel = next(task for task in tasks if task.expert == "hotel")
     assert "目的地=长沙" in hotel.task
     assert "预算=moderate" in hotel.task
@@ -559,7 +573,7 @@ def test_plan_tasks_extracts_trip_from_natural_language():
     assert "[当前日期]" in planner_message
     assert "Asia/Shanghai" in planner_message
     deps = {task.expert: task.depends_on for task in tasks}
-    assert deps["itinerary"] == ["map"]
+    assert deps["itinerary"] == ["weather"]
     assert deps["hotel"] == ["itinerary"]
 
 
@@ -607,7 +621,7 @@ def test_plan_tasks_extraction_failure_falls_back_to_keywords_without_trip():
     decision = asyncio.run(plan_tasks(request, ALL_EXPERTS, model, UsageTracker(), 1.0))
     assert decision.fallback is True
     assert decision.trip is None
-    assert [task.expert for task in decision.tasks] == ["map"]
+    assert [task.expert for task in decision.tasks] == ["weather"]
 
 
 def test_plan_tasks_rejects_two_day_round_trip_extracted_from_natural_language():

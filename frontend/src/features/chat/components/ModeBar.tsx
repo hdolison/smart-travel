@@ -19,7 +19,7 @@ const MODES: Array<{
     key: 'SMART_SEARCH',
     label: '智能搜索',
     icon: <GlobalOutlined />,
-    tip: '服务端联网搜索与网页阅读；未配置搜索 Key 时降级百度地点检索',
+    tip: '服务端联网搜索与网页阅读；未配置搜索 Key 时降级高德地点检索',
   },
   {
     key: 'SMART_TRAVEL',

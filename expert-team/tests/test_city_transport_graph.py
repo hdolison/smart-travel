@@ -37,10 +37,14 @@ def test_graph_city_transport_confirmation_only_runs_map_with_date_and_plan():
     sink = RecordingSink()
     registry = ToolRegistry(settings, [
         fake_spec("plan_itinerary", source="china-travel-kit"),
-        fake_spec("map_geocode", source="baidu"),
+        fake_spec(
+            "map_geocode",
+            source="amap",
+            result='{"location":"112.936763,28.187549"}',
+        ),
         fake_spec(
             "map_directions",
-            source="baidu",
+            source="amap",
             result='{"routes":[{"duration":20,"distance":3500,"summary":"地铁2号线"}]}',
         ),
         fake_spec("searchHotels", source="rollinggo"),
@@ -59,10 +63,15 @@ def test_graph_city_transport_confirmation_only_runs_map_with_date_and_plan():
                 {"expert": "hotel", "task": "查酒店"},
             ],
         }, ensure_ascii=False)),
+        ai_tools(
+            tool_call("map_geocode", {"address": "长沙市岳麓山", "city": "长沙"}, "c-geo1"),
+            tool_call("map_geocode", {"address": "长沙市橘子洲", "city": "长沙"}, "c-geo2"),
+        ),
         ai_tools(tool_call("map_directions", {
-            "origin": "长沙市岳麓山",
-            "destination": "长沙市橘子洲",
-            "model": "transit",
+            "origin": "112.936763,28.187549",
+            "destination": "112.960976,28.184095",
+            "city": "长沙",
+            "cityd": "长沙",
         }, "c-route")),
         ai_text("岳麓山→橘子洲：地铁2号线约20分钟，距离约3.5公里。"),
     ])
@@ -77,7 +86,7 @@ def test_graph_city_transport_confirmation_only_runs_map_with_date_and_plan():
 
     starts = sink.of("agent_start")
     assert [item["agent"] for item in starts] == ["map"]
-    assert starts[0]["label"] == "天气助手"
+    assert starts[0]["label"] == "交通助手"
     assert "市内交通" in starts[0]["task"]
     ends = sink.of("agent_end")
     assert [item["agent"] for item in ends] == ["map"]
@@ -91,6 +100,7 @@ def test_graph_city_transport_confirmation_only_runs_map_with_date_and_plan():
     assert "实时价格参考" not in planner_message
 
     map_system = sub_model.stream_messages[0].content
+    assert "你负责高德地图交通助手" in map_system
     assert "市内交通规划专项" in map_system
     assert "日期：2026-12-20 ~ 2026-12-22" in map_system
     assert "目的地：长沙" in map_system
@@ -98,20 +108,23 @@ def test_graph_city_transport_confirmation_only_runs_map_with_date_and_plan():
     assert "D1 上午岳麓山，下午橘子洲" in map_system
     assert "【市内交通专项】" in map_system
     assert "每天最多调用 1 次 map_directions" in map_system
-    assert "只能使用 model=transit" in map_system
+    assert "先用 map_geocode" in map_system
     assert "禁止查询 walking/driving/riding" in map_system
     assert "【天气任务约束】" not in map_system
     for omitted in ("实时价格参考", "314 元", "未获取到实时报价", "需要规划市内交通"):
         assert omitted not in map_system
 
     tool_starts = sink.of("tool_start")
-    assert [item["tool"] for item in tool_starts] == ["map_directions"]
+    assert [item["tool"] for item in tool_starts] == [
+        "map_geocode", "map_geocode", "map_directions",
+    ]
     assert tool_starts[0]["argsSummary"]
     assert "长沙市岳麓山" in tool_starts[0]["argsSummary"]
+    assert "112.936763,28.187549" in tool_starts[2]["argsSummary"]
 
     synth_human = synth_model.stream_messages[-1].content
     assert "[本轮任务]" in synth_human
-    assert "只汇总地图助手" in synth_human
+    assert "只汇总交通助手" in synth_human
     assert "[本轮约束]" not in synth_human
 
     answer = "".join(

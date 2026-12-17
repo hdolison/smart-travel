@@ -114,11 +114,13 @@ def test_no_arg_china_travel_kit_tool_invokes_through_registry():
 
 def test_available_experts_excludes_rollinggo_when_disabled():
     train_tools = {"get_tickets", "get_station_code_of_citys"}
-    base = set(EXPERT_DEFS["itinerary"].tools) | set(EXPERT_DEFS["map"].tools) | train_tools
+    base = (set(EXPERT_DEFS["itinerary"].tools) | set(EXPERT_DEFS["map"].tools)
+            | set(EXPERT_DEFS["weather"].tools) | train_tools)
     experts = available_experts(base, search_enabled=False)
     assert "itinerary" in experts
     assert "transport" in experts
     assert "map" in experts
+    assert "weather" in experts
     assert "hotel" not in experts
     assert "ticket" not in experts
     assert "search" not in experts
@@ -138,28 +140,44 @@ def test_catalog_marks_disabled_rollinggo_and_loads_deepseek_when_configured():
                 "get_tickets": _FakeRawTool("get-tickets"),
                 "not_allowed": _FakeRawTool("delete_everything"),
             },
-            "baidu": {
-                "map_geocode": _FakeRawTool("map_geocode"),
-                "map_poi_extract": _FakeRawTool("map_poi_extract"),
+            "amap": {
+                "maps_geo": _FakeRawTool("maps_geo"),
+                "maps_weather": _FakeRawTool("maps_weather"),
+                "maps_schema_navi": _FakeRawTool("maps_schema_navi"),
+            },
+            "openmeteo": {
+                "search_locations": _FakeRawTool("search_locations"),
+                "get_weather_forecast": _FakeRawTool("get_weather_forecast"),
+                "get_historical_weather": _FakeRawTool("get_historical_weather"),
             },
             "rollinggo": {},
         }
 
     settings = make_settings(
-        deepseek_api_key="ds-key", rollinggo_mcp_enabled=False, baidu_map_ak="ak"
+        deepseek_api_key="ds-key", rollinggo_mcp_enabled=False, amap_mcp_key="key",
+        openmeteo_mcp_enabled=True,
     )
     catalog = asyncio.run(load_catalog(settings, mcp_loader=fake_loader))
     names = catalog.tool_names
     assert "get_tickets" in names
     assert "delete_everything" not in names
     assert "map_geocode" in names
-    assert "map_poi_extract" not in names
+    assert "map_geocode" in EXPERT_DEFS["map"].tools
+    assert "maps_geo" not in names
+    assert "maps_weather" not in names
+    assert "map_weather" not in names
+    assert "map_schema_navi" not in names
+    assert "weather_search_locations" in names
+    assert "weather_forecast" in names
+    assert "get_weather_forecast" not in names
+    assert "get_historical_weather" not in names
     assert "deepseek_web_search" in names
     assert "searchHotels" not in names
     components = catalog.components(model_configured=True)
     assert components["itinerary"] is True
     assert components["transport"] is True
     assert components["map"] is True
+    assert components["weather"] is True
     assert components["hotel"] is False
     assert components["ticket"] is False
     assert components["search"] is True
@@ -187,6 +205,75 @@ def test_mcp_group_retries_transient_startup_failure(monkeypatch):
     loaded = asyncio.run(mcp_module.load_mcp_group("train", settings, lambda conns: FakeClient(conns)))
     assert attempts == ["train", "train"]
     assert list(loaded) == ["get_tickets"]
+
+
+def test_amap_connection_uses_key_query_and_canonical_aliases():
+    from app.tools import mcp as mcp_module
+
+    settings = make_settings(amap_mcp_key="amap-test-key")
+    connections = mcp_module.build_connections(settings)
+    assert "baidu" not in connections
+    conn = connections["amap"]
+    assert conn["transport"] == "streamable_http"
+    assert conn["url"] == "https://mcp.amap.com/mcp?key=amap-test-key"
+    assert mcp_module.canonical_name("amap", "maps_geo") == "map_geocode"
+    assert mcp_module.canonical_name("amap", "map_geocode") == "map_geocode"
+    assert mcp_module.canonical_name("amap", "maps_direction_transit_integrated") == "map_directions"
+    assert mcp_module.canonical_name("amap", "maps_weather") is None
+    assert mcp_module.canonical_name("amap", "maps_schema_navi") is None
+
+    loaded = asyncio.run(mcp_module.load_mcp_group(
+        "amap", settings,
+        lambda conns: _AmapFakeClient([[ _FakeRawTool("maps_geo"), _FakeRawTool("maps_schema_navi") ]]),
+    ))
+    assert list(loaded) == ["map_geocode"]
+    specs = mcp_module.specs_from_mcp("amap", loaded, 20.0)
+    assert [spec.name for spec in specs] == ["map_geocode"]
+    assert specs[0].source == "amap"
+    assert specs[0].error_message.startswith("高德地图")
+
+
+def test_openmeteo_connection_uses_streamable_http_and_canonical_weather_tools():
+    from app.tools import mcp as mcp_module
+
+    disabled = make_settings()
+    assert "openmeteo" not in mcp_module.build_connections(disabled)
+
+    settings = make_settings(
+        openmeteo_mcp_enabled=True,
+        openmeteo_mcp_url="http://openmeteo-mcp:8000",
+    )
+    connections = mcp_module.build_connections(settings)
+    conn = connections["openmeteo"]
+    assert conn["transport"] == "streamable_http"
+    assert conn["url"] == "http://openmeteo-mcp:8000/mcp"
+    assert mcp_module.canonical_name("openmeteo", "search_locations") == "weather_search_locations"
+    assert mcp_module.canonical_name("openmeteo", "get_current_weather") == "weather_current"
+    assert mcp_module.canonical_name("openmeteo", "get_weather_forecast") == "weather_forecast"
+    assert mcp_module.canonical_name("openmeteo", "weather_forecast") == "weather_forecast"
+    assert mcp_module.canonical_name("openmeteo", "get_historical_weather") is None
+
+    loaded = asyncio.run(mcp_module.load_mcp_group(
+        "openmeteo", settings,
+        lambda conns: _AmapFakeClient([[
+            _FakeRawTool("search_locations"),
+            _FakeRawTool("get_weather_forecast"),
+            _FakeRawTool("get_historical_weather"),
+        ]]),
+    ))
+    assert list(loaded) == ["weather_search_locations", "weather_forecast"]
+    specs = mcp_module.specs_from_mcp("openmeteo", loaded, 20.0)
+    assert [spec.name for spec in specs] == ["weather_search_locations", "weather_forecast"]
+    assert all(spec.source == "openmeteo" for spec in specs)
+    assert all(spec.error_message.startswith("Open-Meteo") for spec in specs)
+
+
+class _AmapFakeClient:
+    def __init__(self, tools):
+        self.tools = list(tools)
+
+    async def get_tools(self, server_name):
+        return self.tools.pop(0)
 
 
 async def _no_sleep(_seconds):

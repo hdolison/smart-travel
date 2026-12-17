@@ -39,7 +39,8 @@ public class ToolCatalogAdapter implements ToolCatalogPort {
     private final DeepSeekSearchAdapter webSearch;
     private final DeepSeekFetchAdapter webFetch;
     private final ChinaTravelKitClient chinaTravelKit;
-    private final BaiduToolGuard baiduToolGuard;
+    private final MapToolGuard mapToolGuard;
+    private final WeatherToolGuard weatherToolGuard;
     private final KnowledgeSearchToolAdapter knowledgeSearch;
     private final AppProperties properties;
     private final ObjectMapper objectMapper;
@@ -48,7 +49,8 @@ public class ToolCatalogAdapter implements ToolCatalogPort {
                               DeepSeekSearchAdapter webSearch,
                               DeepSeekFetchAdapter webFetch,
                               ChinaTravelKitClient chinaTravelKit,
-                              BaiduToolGuard baiduToolGuard,
+                              MapToolGuard mapToolGuard,
+                              WeatherToolGuard weatherToolGuard,
                               KnowledgeSearchToolAdapter knowledgeSearch,
                               AppProperties properties,
                               ObjectMapper objectMapper) {
@@ -56,7 +58,8 @@ public class ToolCatalogAdapter implements ToolCatalogPort {
         this.webSearch = webSearch;
         this.webFetch = webFetch;
         this.chinaTravelKit = chinaTravelKit;
-        this.baiduToolGuard = baiduToolGuard;
+        this.mapToolGuard = mapToolGuard;
+        this.weatherToolGuard = weatherToolGuard;
         this.knowledgeSearch = knowledgeSearch;
         this.properties = properties;
         this.objectMapper = objectMapper;
@@ -81,7 +84,7 @@ public class ToolCatalogAdapter implements ToolCatalogPort {
         Set<String> names = availableToolNames();
         log.info("Tool catalog ready: {} tools {}", names.size(), names);
         if (!webSearch.isConfigured()) {
-            log.info("DEEPSEEK_API_KEY not configured; smart search degrades to Baidu place tools");
+            log.info("DEEPSEEK_API_KEY not configured; smart search degrades to Amap place tools");
         }
     }
 
@@ -121,8 +124,9 @@ public class ToolCatalogAdapter implements ToolCatalogPort {
                 }
                 for (ToolCallback callback : tools) {
                     String name = callback.getToolDefinition().name();
-                    if (McpToolNames.isAllowed(name)) {
-                        callbacks.put(name, callback);
+                    String canonical = McpToolNames.canonical(name);
+                    if (canonical != null) {
+                        callbacks.putIfAbsent(canonical, callback);
                     }
                 }
             } catch (Exception ex) {
@@ -135,9 +139,7 @@ public class ToolCatalogAdapter implements ToolCatalogPort {
     private AgentTool mcpTool(String name, ToolCallback callback, ToolRuntime runtime) {
         String description = callback.getToolDefinition().description();
         if (description == null || description.isBlank()) {
-            description = McpToolNames.isTrainTool(name)
-                    ? "12306 火车票工具"
-                    : McpToolNames.isRollingGoTool(name) ? "RollingGo 酒店与门票工具" : "百度地图工具";
+            description = mcpLabel(name);
         }
         String schema = callback.getToolDefinition().inputSchema();
         if (schema == null || schema.isBlank()) {
@@ -148,9 +150,7 @@ public class ToolCatalogAdapter implements ToolCatalogPort {
             long start = System.nanoTime();
             boolean ok = false;
             try {
-                String guardError = name.startsWith("map_")
-                        ? baiduToolGuard.validate(name, input)
-                        : null;
+                String guardError = guard(name, input);
                 if (guardError != null) {
                     return toolError(guardError);
                 }
@@ -162,15 +162,35 @@ public class ToolCatalogAdapter implements ToolCatalogPort {
                 return truncate(result, runtime.maxResultChars());
             } catch (Exception ex) {
                 log.warn("MCP tool {} failed", name, ex);
-                String label = McpToolNames.isTrainTool(name)
-                        ? "12306 火车票工具"
-                        : McpToolNames.isRollingGoTool(name) ? "RollingGo 酒店与门票工具" : "百度地图工具";
-                return toolError(label + "调用失败，请说明限制或改用其他工具");
+                return toolError(mcpLabel(name) + "调用失败，请说明限制或改用其他工具");
             } finally {
                 runtime.sink().emit(new ChatEvent.ToolFinished(
                         name, ok, (System.nanoTime() - start) / 1_000_000L));
             }
         });
+    }
+
+    private String guard(String name, String input) {
+        if (McpToolNames.isMapTool(name)) {
+            return mapToolGuard.validate(name, input);
+        }
+        if (McpToolNames.isWeatherTool(name)) {
+            return weatherToolGuard.validate(name, input);
+        }
+        return null;
+    }
+
+    private static String mcpLabel(String name) {
+        if (McpToolNames.isTrainTool(name)) {
+            return "12306 火车票工具";
+        }
+        if (McpToolNames.isRollingGoTool(name)) {
+            return "RollingGo 酒店与门票工具";
+        }
+        if (McpToolNames.isWeatherTool(name)) {
+            return "Open-Meteo 天气工具";
+        }
+        return "高德地图工具";
     }
 
     private AgentTool webSearchTool(ToolRuntime runtime) {
@@ -342,7 +362,7 @@ public class ToolCatalogAdapter implements ToolCatalogPort {
                     },"additionalProperties":false}
                     """);
             case "plan_itinerary" -> new ToolSpec(
-                    "china-travel-kit：按城市与天数生成规则化行程草案；天气/路线/实时营业状态需另查百度地图。",
+                    "china-travel-kit：按城市与天数生成规则化行程草案；天气需另查天气工具，路线/实时营业状态需另查高德地图。",
                     """
                     {"type":"object","properties":{
                       "city":{"type":"string"},

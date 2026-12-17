@@ -56,7 +56,7 @@ async def load_catalog(settings: Settings, mcp_loader=None) -> ToolCatalog:
         log.warning("MCP loading failed: %s", type(exc).__name__)
         mcp_groups = {}
     counts: dict[str, int] = {}
-    for group in ("train", "baidu", "rollinggo"):
+    for group in ("train", "amap", "openmeteo", "rollinggo"):
         raw: dict[str, BaseTool] = (mcp_groups or {}).get(group) or {}
         group_specs = specs_from_mcp(group, raw, settings.mcp_timeout_seconds)
         counts[group] = len(group_specs)

@@ -401,7 +401,7 @@ class TeamGraph:
         unavailable: list[str] = []
         if is_complete_trip(request.trip):
             available = set(state.get("available") or [])
-            unavailable = [expert_id for expert_id in ("itinerary", "transport", "hotel", "ticket", "map")
+            unavailable = [expert_id for expert_id in ("itinerary", "transport", "hotel", "ticket", "weather")
                            if expert_id not in available]
         messages = build_synthesis_messages(
             request, results, pending, request.history, self._settings.max_history_messages,

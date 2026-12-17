@@ -134,7 +134,8 @@ class RoutedChatModel:
         ("你是出行管家，负责校验", "planner"),
         ("你负责行程助手", "itinerary"),
         ("车票助手", "transport"),
-        ("天气助手", "map"),
+        ("你负责高德地图交通助手", "map"),
+        ("你负责 Open-Meteo 天气助手", "weather"),
         ("酒店助手", "hotel"),
         ("门票助手", "ticket"),
         ("搜索助手", "search"),
@@ -225,7 +226,9 @@ def make_settings(**overrides: Any) -> Settings:
         "model": "test-model",
         "deepseek_api_key": "",
         "rollinggo_mcp_enabled": False,
-        "baidu_map_ak": "",
+        "amap_mcp_key": "",
+        "openmeteo_mcp_enabled": False,
+        "openmeteo_mcp_url": "http://openmeteo-mcp:8000/mcp",
         "sse_heartbeat_seconds": 5.0,
     }
     values.update(overrides)
