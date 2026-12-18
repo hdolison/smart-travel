@@ -1,5 +1,6 @@
 import {
   CheckOutlined,
+  CodeOutlined,
   DeleteOutlined,
   EditOutlined,
   FolderAddOutlined,
@@ -383,15 +384,26 @@ export function Sidebar({
 
         <div className="sidebar-foot">
           {quota?.unlimited && (
-            <a
-              className="sidebar-doc-link"
-              href="/docs/lessons-spring/index.html"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ReadOutlined />
-              <span>Spring Cloud 小世界索引</span>
-            </a>
+            <>
+              <a
+                className="sidebar-doc-link"
+                href="/docs/lessons-spring/index.html"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ReadOutlined />
+                <span>Spring Cloud 小世界索引</span>
+              </a>
+              <a
+                className="sidebar-doc-link"
+                href="/docs/lessons-python/index.html"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <CodeOutlined />
+                <span>Python AI 小世界索引</span>
+              </a>
+            </>
           )}
           <QuotaBar quota={quota} compact />
           <div className="sidebar-user">

@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python AI 工程课 · FastAPI / LangChain / LangGraph 三层知识图索引</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --node: #ffffff;
+    --node-selected: #eef4ff;
+    --text: #17202b;
+    --muted: #5f6b7a;
+    --faint: #8a95a5;
+    --stroke: #d8dee8;
+    --stroke2: #c7d0dc;
+    --accent: #2f6bed;
+    --link: #2f6bed;
+    --success: #1f8a4c;
+    --success-bg: #eaf7ef;
+    --success-border: #bfe3cc;
+    --warning: #a96500;
+    --warning-bg: #fff5e5;
+    --warning-border: #f1d3a2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11151c;
+      --panel: #171c25;
+      --node: #1b222d;
+      --node-selected: #1e2b43;
+      --text: #e6ebf2;
+      --muted: #a3afbf;
+      --faint: #7c8898;
+      --stroke: #2a3341;
+      --stroke2: #364252;
+      --accent: #6d9bff;
+      --link: #7ea8ff;
+      --success: #5fd38d;
+      --success-bg: #173125;
+      --success-border: #27503b;
+      --warning: #f0b45a;
+      --warning-bg: #33270f;
+      --warning-border: #5a431d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+  }
+  .app {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 22px 20px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .title-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0; font-weight: 650; }
+  .pill {
+    display: inline-flex; align-items: center;
+    font-size: 12px; padding: 2px 9px; border-radius: 999px;
+    background: var(--panel); color: var(--muted);
+    border: 1px solid var(--stroke);
+    white-space: nowrap;
+  }
+  .subtitle { margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.65; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+    padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--stroke); background: var(--panel);
+  }
+  .crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+  .level-tag { font-size: 11px; font-weight: 700; color: var(--link); letter-spacing: .4px; }
+  .crumb {
+    border: none; background: transparent; padding: 0; font: inherit;
+    color: var(--link); cursor: pointer;
+  }
+  .crumb:hover { text-decoration: underline; }
+  .crumb.current { color: var(--text); font-weight: 600; cursor: default; text-decoration: none; }
+  .crumb-sep { color: var(--faint); }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    font-size: 12px; padding: 5px 11px; border-radius: 7px;
+    border: 1px solid var(--stroke2); background: var(--panel);
+    color: var(--text); cursor: pointer; font-family: inherit;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--link); }
+  .btn:disabled { color: var(--faint); cursor: default; opacity: .55; }
+  .svg-wrap {
+    overflow-x: auto; border-radius: 14px;
+  }
+  .svg-wrap svg {
+    width: 100%; height: auto; display: block;
+    min-width: 900px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 14px;
+  }
+  .node { cursor: pointer; }
+  .node:hover { opacity: .86; }
+  .node:focus { outline: none; }
+  .info {
+    display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+    padding: 12px 16px; border-radius: 10px;
+    border: 1px solid var(--stroke); background: var(--panel);
+    font-size: 12.5px; color: var(--muted); line-height: 1.65;
+  }
+  .info-main { flex: 1 1 600px; }
+  .info-side { flex: 0 1 310px; color: var(--faint); }
+  .info-title { color: var(--text); font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex; align-items: center;
+    font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid transparent;
+  }
+  .badge.ok { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+  .badge.warn { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+  .source { font-size: 11px; color: var(--faint); }
+  .legend-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; color: var(--faint); font-size: 12px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.ok { background: var(--success); }
+  .dot.warn { background: var(--warning); }
+  .line-sample { width: 22px; height: 0; border-top: 1.5px solid var(--stroke2); display: inline-block; }
+  .line-sample.dash { border-top: 1.5px dashed var(--faint); }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+const DATA = {
+  "chapters": [
+    {
+      "id": "PY00",
+      "code": "PY00",
+      "title": "Python AI 工程底座",
+      "short": "uv · Pydantic · OpenAI SDK · async",
+      "x": 180,
+      "y": 140,
+      "status": "已落地",
+      "source": "P00–P02.md",
+      "summary": "四块地基：uv 管可复现环境、Pydantic 守数据边界、OpenAI SDK 调模型、async 理解事件循环；只讲 Java 工程师会踩的差异。",
+      "concepts": [
+        {
+          "id": "uv",
+          "title": "uv 与项目布局",
+          "brief": "pyproject · uv.lock · .venv",
+          "flow": [
+            {"label": "uv init", "desc": "生成 pyproject.toml 与项目骨架"},
+            {"label": "声明依赖", "desc": "在 pyproject 里写运行时与开发依赖"},
+            {"label": "uv lock", "desc": "解析并锁定精确版本到 uv.lock"},
+            {"label": "uv sync", "desc": "创建 .venv 并严格对齐锁文件"},
+            {"label": "uv run", "desc": "在项目环境里执行命令或测试"},
+            {"label": "可编辑安装", "desc": "src 布局打包后供测试与入口导入"}
+          ],
+          "details": [
+            {"title": "与 Maven 对照", "text": "pyproject≈pom.xml，uv.lock≈依赖锁定，.venv≈项目级本地仓库与 classpath，uv run 不必手激活环境。"},
+            {"title": "为什么隔离环境", "text": "项目用 3.12，系统 3.14 保持不动；.venv 防止包冲突，锁文件保证同事与 CI 装出同一套依赖。"},
+            {"title": "src 布局的坑", "text": "缺少 README 或构建后端配置会导致构建失败；可编辑安装后若导入为空包，用 uv sync --reinstall-package 修复。"}
+          ]
+        },
+        {
+          "id": "pydantic",
+          "title": "Pydantic v2 边界",
+          "brief": "BaseModel · Settings · JSON Schema",
+          "details": [
+            {"title": "模型即校验", "text": "函数签名声明类型，Pydantic 在入口校验并转换；model_dump/model_validate 做出入参转换，内部代码不再重复判空。"},
+            {"title": "配置与环境变量", "text": "pydantic-settings 的 BaseSettings 从环境变量/.env 读取并校验 Key 与模型名；密钥不进仓库，缺失启动即失败。"},
+            {"title": "枚举与 $ref", "text": "Pydantic 2.14 的枚举在 JSON Schema 中可能生成 $ref/$defs，提示词与测试要按真实 schema 写，不假设一定内联。"},
+            {"title": "LLM 输出兜底", "text": "把模型返回 JSON 交给 Pydantic 校验，解析失败走明确降级（如质量定级回退 C），不能把未校验文本直接写库。"}
+          ]
+        },
+        {
+          "id": "openai-sdk",
+          "title": "OpenAI SDK 调用",
+          "brief": "chat.completions · usage · 流式",
+          "flow": [
+            {"label": "构造客户端", "desc": "base_url 与 api_key 从环境注入"},
+            {"label": "组装 messages", "desc": "system 与 user 角色分离，控制上下文"},
+            {"label": "同步调用", "desc": "chat.completions.create 取 choices"},
+            {"label": "读取 usage", "desc": "非流式响应直接带 token 用量"},
+            {"label": "流式调用", "desc": "stream=True 逐 chunk 取 delta 文本"},
+            {"label": "末尾 usage", "desc": "开 include_usage 在最后一个块取统计"}
+          ],
+          "details": [
+            {"title": "兼容协议", "text": "通过 base_url 接 SiliconFlow 等 OpenAI 兼容网关；模型 id 是配置字符串，不把具体供应商写死进业务代码。"},
+            {"title": "流式 usage", "text": "非流式响应自带 usage；流式要 stream_options 开 include_usage，用量常在最后一个空 choices 块里，别假定每块有内容。"},
+            {"title": "测试怎么替身", "text": "openai 3.65 内部用 httpx2，老 respx 拦不到；用 Protocol 注入 FakeClient/FakeAsyncStream，离线验证请求与解析。"}
+          ]
+        },
+        {
+          "id": "async",
+          "title": "async 与 GIL",
+          "brief": "事件循环 · 不阻塞 · 多进程",
+          "details": [
+            {"title": "async 不是线程", "text": "协程在事件循环里协作让出；只有 await 真异步 IO 才并发，同步 sleep、requests 或死循环会卡住整个循环。"},
+            {"title": "阻塞怎么办", "text": "同步 SDK 或阻塞库放 asyncio.to_thread 或线程池；async def 路由里直接调阻塞函数，会把其他请求一起拖住。"},
+            {"title": "GIL 的边界", "text": "GIL 限制同进程多线程执行字节码；AI 服务多为等网络与磁盘，多核扩展靠多 worker 进程，而非硬开线程算。"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "FA01",
+      "code": "FA01",
+      "title": "FastAPI 核心",
+      "short": "ASGI · 路由 · DI · 校验 · 异常",
+      "x": 560,
+      "y": 140,
+      "status": "已落地",
+      "source": "P08.md",
+      "summary": "FastAPI 以类型注解为中心：函数签名同时决定参数解析、依赖注入与 OpenAPI 文档；底层是 Starlette 的 ASGI 应用，由 uvicorn 承载。",
+      "concepts": [
+        {
+          "id": "asgi",
+          "title": "ASGI 与请求链",
+          "brief": "uvicorn · Starlette · 中间件",
+          "flow": [
+            {"label": "uvicorn 启动", "desc": "监听端口，把 HTTP 解析成 ASGI scope"},
+            {"label": "中间件入站", "desc": "请求 ID、日志、CORS 等外层处理"},
+            {"label": "路由匹配", "desc": "按路径与方法命中路由函数"},
+            {"label": "依赖解析", "desc": "执行 Depends，校验参数与请求体"},
+            {"label": "Endpoint 执行", "desc": "async 函数在事件循环中运行"},
+            {"label": "响应序列化", "desc": "Pydantic 转 JSON 并写回响应"}
+          ],
+          "details": [
+            {"title": "与 Spring 对照", "text": "uvicorn≈Tomcat，路由≈DispatcherServlet+HandlerMapping，Depends≈参数解析器，Pydantic≈HttpMessageConverter。"},
+            {"title": "ASGI 是什么", "text": "app 是可调用对象(scope, receive, send)；uvicorn 只负责协议与事件循环，框架行为都在 ASGI 应用与中间件里。"},
+            {"title": "中间件洋葱", "text": "请求按注册逆序进入、响应按正序返回；横切逻辑放中间件，业务校验放 Pydantic 与 Depends，不要混在一起。"}
+          ]
+        },
+        {
+          "id": "di",
+          "title": "路由与依赖注入",
+          "brief": "APIRouter · Depends · Override",
+          "details": [
+            {"title": "签名即契约", "text": "路径、查询、Header、请求体由签名与注解推导；现代写法是 Annotated[类型, Depends(依赖)]。"},
+            {"title": "依赖可嵌套", "text": "Depends 能依赖其他 Depends；带 yield 的依赖在响应后执行清理，适合请求级资源与会话。"},
+            {"title": "好处与测试", "text": "把服务放到依赖里而非模块级全局变量，测试用 app.dependency_overrides 替换成 Fake，不碰真实模型。"},
+            {"title": "路由分组", "text": "APIRouter 按模块聚合前缀、标签与依赖；鉴权可挂在 router 级别做整组保护，避免每个函数重复声明。"}
+          ]
+        },
+        {
+          "id": "validation",
+          "title": "校验与序列化",
+          "brief": "请求体 · response_model · OpenAPI",
+          "details": [
+            {"title": "自动校验", "text": "请求体用 BaseModel 声明，类型不合法框架直接返回 422 与 detail 列表；业务错误自行抛 HTTPException。"},
+            {"title": "响应模型", "text": "response_model 限定输出字段并过滤内部数据；返回 ORM 或 dataclass 时由配置与序列化转换，别把整对象裸丢。"},
+            {"title": "契约与文档", "text": "同一个模型驱动 /docs 的 OpenAPI；入参校验与模型 JSON 输出可共享 schema，但两者校验时机和错误处理不同。"},
+            {"title": "边界的意义", "text": "Pydantic 只守 API 边界；service 内部信任类型，外部 LLM 返回与第三方响应仍需重新校验一次。"}
+          ]
+        },
+        {
+          "id": "errors",
+          "title": "异常与中间件",
+          "brief": "HTTPException · handler · request-id",
+          "details": [
+            {"title": "异常分层", "text": "HTTPException 表达 4xx/5xx 语义；注册 exception_handler 统一错误信封，同时接管 RequestValidationError。"},
+            {"title": "请求可观测", "text": "中间件生成 X-Request-ID、记录方法与耗时；用 contextvars 把请求关联写入日志，不要用全局可变变量。"},
+            {"title": "流式特殊点", "text": "响应头一旦发出就无法改状态码；流中途错误只能发 SSE error 事件再结束，并记录日志与指标。"},
+            {"title": "与 Spring 差异", "text": "FastAPI 异常处理函数没有 ControllerAdvice 的隐式范围限制；ASGI 中间件在更外层，异常要先转成 Response。"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "FA02",
+      "code": "FA02",
+      "title": "FastAPI 生产化",
+      "short": "SSE · lifespan · 认证 · 测试 · 部署",
+      "x": 940,
+      "y": 140,
+      "status": "已落地",
+      "source": "P08.md",
+      "summary": "从能跑到可上线：SSE 流式输出、lifespan 资源与优雅关闭、后台任务与认证依赖、TestClient 测试与多 worker 部署，重点是事件循环里的阻塞与取消。",
+      "concepts": [
+        {
+          "id": "sse",
+          "title": "SSE 流式输出",
+          "brief": "StreamingResponse · 分块 · 取消",
+          "flow": [
+            {"label": "请求进入", "desc": "POST 或 GET 命中流式端点"},
+            {"label": "返回流响应", "desc": "StreamingResponse 指定 text/event-stream"},
+            {"label": "异步生成", "desc": "async generator 消费上游 LLM 流"},
+            {"label": "逐块编码", "desc": "每块输出 data 内容加两个换行"},
+            {"label": "结束标记", "desc": "最后发送 [DONE] 标记后关闭流"},
+            {"label": "断开清理", "desc": "客户端断开时取消上游与释放资源"}
+          ],
+          "details": [
+            {"title": "协议要点", "text": "SSE 是文本长连接，事件以 data 开头、空行结束；POST 可用 fetch 读流，EventSource 只支持 GET。"},
+            {"title": "中途出错", "text": "响应头已发出时不能改状态码，应发 error 事件并终止；生成器要捕获 CancelledError 停止调用上游模型。"},
+            {"title": "代理缓冲", "text": "nginx 等反向代理可能缓存响应块，生产要关闭 proxy buffering 并调超时，否则前端会一次收到全部内容。"},
+            {"title": "背压与超时", "text": "生成器太慢会占连接，上游太快会堆内存；加队列上限、心跳注释行与整体超时，避免半开连接永不结束。"}
+          ]
+        },
+        {
+          "id": "lifespan",
+          "title": "lifespan 与资源",
+          "brief": "启动初始化 · 关闭释放 · 依赖注入",
+          "details": [
+            {"title": "应用级资源", "text": "lifespan 在 yield 前创建 HTTP client、连接池与编译后的 Agent 图，yield 后关闭；取代旧 on_event。"},
+            {"title": "请求级资源", "text": "数据库 session、租户上下文放带 yield 的 Depends，响应完成即清理；不要把请求级对象挂到全局。"},
+            {"title": "优雅关闭", "text": "收到 SIGTERM 后停止接新连接、等待在途请求与流结束，再执行 lifespan 清理；清理阶段不能再启动长任务。"},
+            {"title": "启动校验", "text": "配置缺失、模型不可用等应在启动或健康检查阶段暴露；lifespan 中 fail-fast 比首个请求才报错更容易排查。"}
+          ]
+        },
+        {
+          "id": "auth-bg",
+          "title": "后台任务与认证",
+          "brief": "BackgroundTasks · JWT · 租户闭包",
+          "details": [
+            {"title": "后台任务边界", "text": "BackgroundTasks 适合请求后的轻量非关键动作；重任务、可重试任务必须进消息队列，进程内任务会随重启丢失。"},
+            {"title": "认证即依赖", "text": "从 Authorization 头取 Bearer Token，校验 JWT 并加载用户；路由用 Annotated[User, Depends(...)] 声明，失败 401。"},
+            {"title": "租户隔离", "text": "tenant_id 只能来自认证依赖，不能信任请求体里自报的值；构造工具或 MCP 时用闭包绑定租户，检索必须带过滤。"},
+            {"title": "权限落点", "text": "路由级依赖做认证，工具/资源级校验做授权；区分 401 未认证与 403 已认证但无权限。"}
+          ]
+        },
+        {
+          "id": "test-deploy",
+          "title": "测试与部署",
+          "brief": "TestClient · workers · 阻塞排查",
+          "details": [
+            {"title": "怎么测", "text": "TestClient 或 httpx 的 ASGITransport 直接驱动 app，不占端口；依赖注入 Fake 模型与内存存储，测试断言 SSE 事件序列。"},
+            {"title": "覆盖重点", "text": "健康检查与请求 ID、usage 解析、流式 done 标记、认证分支、异常信封；离线用例默认不访问真实模型与外网。"},
+            {"title": "worker 怎么估", "text": "uvicorn 多 worker 进程吃多核，每个进程一个事件循环；并发连接与模型 QPS、超时、内存一起压测，不只看 CPU。"},
+            {"title": "async 里的坑", "text": "阻塞 SDK 用 asyncio.to_thread；CPU 重活进进程池；不要在 async def 路由里调用同步 HTTP 客户端或 time.sleep。"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "LC01",
+      "code": "LC01",
+      "title": "LangChain 核心",
+      "short": "模型抽象 · Runnable · Tool · create_agent",
+      "x": 940,
+      "y": 450,
+      "status": "概念补强",
+      "source": "LangChain 1.x 文档",
+      "summary": "LangChain 提供模型、消息、提示、工具与 Runnable 的标准化抽象；简单链用 LCEL 组合，Agent 的循环与状态交给 LangGraph 运行时。",
+      "concepts": [
+        {
+          "id": "models",
+          "title": "模型与消息抽象",
+          "brief": "ChatModel · Messages · Tool Call",
+          "details": [
+            {"title": "统一模型接口", "text": "ChatModel 统一 invoke/stream/batch，屏蔽供应商差异；ChatOpenAI 可接 OpenAI 兼容网关，代价是多一层抽象与配置。"},
+            {"title": "消息角色", "text": "System/Human/AI/Tool 四类消息承载上下文；模型发起工具调用时 AI 消息含 tool_calls，结果要用同 tool_call_id 的 ToolMessage 回传。"},
+            {"title": "结构化输出", "text": "优先用模型原生 JSON Schema/工具调用产出结构化结果，再用 Pydantic 校验；解析失败要有重试或降级策略。"},
+            {"title": "与直接 SDK", "text": "只调一个模型且逻辑简单时直接 OpenAI SDK 更透明；需要换供应商、工具抽象、统一流式与中间件时 LangChain 才划算。"}
+          ]
+        },
+        {
+          "id": "runnable",
+          "title": "Runnable 与 LCEL",
+          "brief": "invoke/stream · 管道 · 并行",
+          "flow": [
+            {"label": "Prompt 模板", "desc": "把输入变量渲染成消息列表"},
+            {"label": "模型调用", "desc": "ChatModel 作为 Runnable 接收消息"},
+            {"label": "输出解析", "desc": "把 AI 消息转成文本或结构化对象"},
+            {"label": "组合成链", "desc": "用管道符连接成 RunnableSequence"},
+            {"label": "统一调用", "desc": "invoke/stream/batch/ainvoke 统一接口"},
+            {"label": "并行分支", "desc": "RunnableParallel 同时算多路再合并"}
+          ],
+          "details": [
+            {"title": "Runnable 协议", "text": "所有可组合组件都实现统一调用接口，支持同步、异步、批量与流式；这是 LCEL 能用管道符任意拼接的基础。"},
+            {"title": "流式透传", "text": "stream 把模型 token 增量往上抛；解析器与下游节点要能处理增量或改成最终一次性解析，否则流式会在中途报错。"},
+            {"title": "LCEL 的边界", "text": "Prompt→Model→Parser 这类单向链适合 LCEL；一旦需要循环、条件分支、状态和人审，应改用 LangGraph，不要在链里硬塞。"},
+            {"title": "助手场景", "text": "提取类任务：模板+模型+结构化解析形成一条链；RAG 检索可作为 Runnable 中的一步，把检索结果注入提示词。"}
+          ]
+        },
+        {
+          "id": "tools",
+          "title": "工具定义与调用",
+          "brief": "@tool · Schema · 安全边界",
+          "details": [
+            {"title": "schema 从函数来", "text": "@tool 根据函数签名、类型注解和 docstring 生成参数 schema；工具名与描述决定模型何时调用，写清楚用途与限制。"},
+            {"title": "一次调用链路", "text": "模型返回 tool_calls → 运行时按 name 匹配并解析 arguments → 执行 → 结果作为 ToolMessage 回模型继续生成。"},
+            {"title": "错误回传", "text": "参数错误或工具业务异常要转成模型可理解的错误信息，避免直接让进程崩溃；重试次数与超时必须有上限。"},
+            {"title": "权限与副作用", "text": "工具在服务端执行，必须用闭包绑定当前用户/租户并鉴权；写操作要有幂等键或人工审批，读工具限制 top_k 与返回大小。"}
+          ]
+        },
+        {
+          "id": "agent",
+          "title": "Agent 与中间件",
+          "brief": "create_agent · Middleware · 运行时",
+          "details": [
+            {"title": "create_agent", "text": "用 create_agent(model, tools, system_prompt, middleware) 组装 Agent，底层是 LangGraph 编译出的模型↔工具循环图。"},
+            {"title": "Middleware 位置", "text": "中间件可包裹模型调用与工具调用，做消息裁剪、权限审计、重试、动态改模型/提示；它是横切增强，不是业务流程本身。"},
+            {"title": "何时手写图", "text": "需要自定义状态、条件路由、并行检索、人工审批或预算硬控制时，直接用 LangGraph StateGraph 更清晰可控。"},
+            {"title": "面试口径", "text": "讲清两层：LangChain 是模型/消息/工具的抽象与集成层，LangGraph 是有状态编排运行时；老 AgentExecutor 已进入兼容包。"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "LG01",
+      "code": "LG01",
+      "title": "LangGraph 核心",
+      "short": "StateGraph · Reducer · 路由 · Checkpointer",
+      "x": 560,
+      "y": 450,
+      "status": "已落地",
+      "source": "P06.md · LangGraph 1.2",
+      "summary": "LangGraph 把 Agent 当显式状态机：State 定义共享数据，节点读写状态，边决定下一步，checkpointer 按 thread_id 保存快照，支持中断与恢复。",
+      "concepts": [
+        {
+          "id": "state",
+          "title": "State 与 Reducer",
+          "brief": "TypedDict · 覆盖与合并 · add_messages",
+          "details": [
+            {"title": "State 怎么更新", "text": "State 通常是 TypedDict 或 Pydantic 模型；节点返回增量字典，框架合并进全局状态，普通字段默认后写覆盖。"},
+            {"title": "Reducer 何时用", "text": "消息列表用 add_messages 按 id 追加或更新，列表拼接用 operator.add；并发节点写同字段必须配 reducer，否则更新冲突。"},
+            {"title": "可序列化约束", "text": "State 会被 checkpointer 序列化，放 JSON 友好数据；HTTP client、数据库连接、大文件不要塞 State，放配置或外部存储。"},
+            {"title": "字段设计", "text": "把消息、检索命中、置信度、预算计数、待审批决策分字段放；路由函数只读需要的字段，避免所有节点共享一个大 blob。"}
+          ]
+        },
+        {
+          "id": "graph",
+          "title": "节点、边与路由",
+          "brief": "StateGraph · 条件边 · Command/Send",
+          "flow": [
+            {"label": "START", "desc": "图入口，路由到第一个节点"},
+            {"label": "模型节点", "desc": "调用 LLM，更新消息与预算"},
+            {"label": "条件边", "desc": "路由函数看状态决定下一步"},
+            {"label": "工具节点", "desc": "执行工具并把结果写回状态"},
+            {"label": "回到模型", "desc": "循环继续，直到满足结束条件"},
+            {"label": "END", "desc": "路由到结束并返回最终状态"}
+          ],
+          "details": [
+            {"title": "节点与边", "text": "节点是普通或 async 函数，返回状态增量；边有普通边与 add_conditional_edges 条件边，路由函数只做判断，不塞业务重逻辑。"},
+            {"title": "Command 与 Send", "text": "Command(goto, update) 让节点自己决定下一步；Send 把一个任务扇出成多个并行节点，适合多来源检索后归并。"},
+            {"title": "循环控制", "text": "模型→工具→模型是图上的环；recursion_limit 只是框架硬上限，业务预算(步数/工具次数/token)要写入状态并在超限时路由 END。"},
+            {"title": "与 LCEL 区别", "text": "LCEL 表达单向数据流，LangGraph 表达带状态的分支与循环；Agent 的核心不是链，而是可恢复的状态机。"}
+          ]
+        },
+        {
+          "id": "checkpoint",
+          "title": "Checkpointer",
+          "brief": "thread_id · 快照 · 恢复",
+          "details": [
+            {"title": "绑定线程", "text": "编译时传 checkpointer，调用时在 config 里传 thread_id；每个 super-step 后保存快照，同一线程的下次调用自动续上上下文。"},
+            {"title": "存储选择", "text": "开发与单测用 InMemorySaver，进程退出即丢；生产按部署选 SQLite/Postgres 等 saver，保证多实例与重启后可恢复。"},
+            {"title": "恢复语义", "text": "可按历史 checkpoint 回放或从某节点重跑；同一线程串行调用，避免两个并发请求写同一 thread_id 造成状态交错。"},
+            {"title": "对比 Spring AI", "text": "Spring AI 记忆只是消息窗口；LangGraph checkpoint 保存整张图的状态、消息与待执行分支，天然支持中断后续跑。"}
+          ]
+        },
+        {
+          "id": "config",
+          "title": "配置与流式运行",
+          "brief": "configurable · stream_mode · 复用产物",
+          "details": [
+            {"title": "编译一次复用", "text": "图结构编译后是不可变产物，可全局复用；每请求通过 config 注入 thread_id、模型客户端与用户上下文，避免请求间串数据。"},
+            {"title": "配置分三类", "text": "thread_id 管会话，recursion_limit 管步数上限，context/configurable 放非序列化依赖；业务状态才进 State。"},
+            {"title": "stream_mode", "text": "astream 可选 values(每步全量)、updates(节点增量)、messages(模型 token 与工具事件)；FastAPI 将事件映射成 SSE 推给前端。"},
+            {"title": "停止与取消", "text": "长调用要设超时，客户端断开时取消异步图执行；失败保留最后 checkpoint 与日志，方便复盘与重试。"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "LG02",
+      "code": "LG02",
+      "title": "LangGraph 进阶",
+      "short": "HITL · 子图 · 预算 · 生产模式",
+      "x": 180,
+      "y": 450,
+      "status": "已落地",
+      "source": "P06.md · python-lab",
+      "summary": "可上线的进阶能力：interrupt 人工审批与恢复、子图复用、消息与预算治理、流式可观测与离线测试；对应 python-lab 的受控 Agent 实现。",
+      "concepts": [
+        {
+          "id": "hitl",
+          "title": "interrupt 与人工介入",
+          "brief": "暂停 · resume · 幂等",
+          "flow": [
+            {"label": "执行到审批点", "desc": "节点调用 interrupt 发出待审批信息"},
+            {"label": "挂起并保存", "desc": "checkpointer 保存当前快照后暂停"},
+            {"label": "返回调用方", "desc": "API 把待决策内容与 thread_id 返回"},
+            {"label": "人工决策", "desc": "用户批准/拒绝/修改后提交"},
+            {"label": "恢复执行", "desc": "用 Command(resume=决策) 同一线程调用"},
+            {"label": "后续分支", "desc": "按决策继续执行或走取消分支"}
+          ],
+          "details": [
+            {"title": "使用前提", "text": "图必须带 checkpointer，调用必须带 thread_id；interrupt 像协程挂起点，恢复用 Command(resume=值)，状态从快照继续。"},
+            {"title": "副作用幂等", "text": "暂停点之前的节点不会重跑，但外部写操作要设计幂等；审批结果写进 State，不能只存在进程内存或局部变量。"},
+            {"title": "接口如何配合", "text": "FastAPI 收到 resume 请求后带 thread_id 调用图；等待中的 thread 有过期时间与清理策略，避免审批悬空占资源。"},
+            {"title": "对比工作流", "text": "HITL 不是简单弹窗，而是状态持久化后的异步续跑；服务重启后仍能从 checkpoint 恢复，这正是图运行时的价值。"}
+          ]
+        },
+        {
+          "id": "subgraph",
+          "title": "子图与并行",
+          "brief": "组合 · 边界 · 扇出归并",
+          "details": [
+            {"title": "子图复用", "text": "编译好的图可以作为父图节点；共享状态键时直接映射，字段不同则包一层函数转换输入输出，便于单独测试与复用。"},
+            {"title": "状态边界", "text": "父子图只共享约定字段，不把父图全部状态透传；边界清晰后修改子图不容易影响外部流程。"},
+            {"title": "并行归并", "text": "用 Send 把一个任务扇出到多个检索或工具节点并行执行，再靠 reducer 合并去重；要处理部分失败与超时。"},
+            {"title": "典型结构", "text": "检索子图 + 审核子图 + 生成节点：每个子图各自编译与测试，父图只负责编排与路由。"}
+          ]
+        },
+        {
+          "id": "budget",
+          "title": "消息、记忆与预算",
+          "brief": "trim · summary · 降级",
+          "details": [
+            {"title": "控制上下文长度", "text": "长对话按 token 或轮次裁剪，旧消息用摘要替换；工具大结果先截断再给模型，否则每轮重复塞全文，成本和延迟很快失控。"},
+            {"title": "三层预算", "text": "限制最大步数(模型/工具调用次数)、单次工具超时与重试、token/成本上限；超限要产生明确状态与可观测指标。"},
+            {"title": "预算怎么落", "text": "python-lab 用 AgentBudget，超限抛 BudgetExceeded；图里对应条件边跳 END，API 映射成降级或限流响应，不静默截断。"},
+            {"title": "记忆分层", "text": "短期会话状态放 State/checkpoint，长期事实放外部存储或检索；不要把长期知识无限追加到每次请求的消息里。"}
+          ]
+        },
+        {
+          "id": "prod",
+          "title": "流式、观测与测试",
+          "brief": "astream · trace · Fake 模型",
+          "details": [
+            {"title": "流式输出", "text": "astream 用 messages 模式拿模型 token 与工具事件，用 updates 模式看节点进度；后端挑选给前端的字段，别依赖内部类型名。"},
+            {"title": "可观测", "text": "每步记录节点名、耗时、工具名与参数摘要、token；用 request_id/thread_id 串联 trace 与日志，失败保留最后 checkpoint。"},
+            {"title": "离线测试", "text": "用 Fake chat model 与 Fake tools 驱动图，覆盖条件路由、中断恢复、预算超限与序列化；真实模型只跑 llm_it 标记的集成用例。"},
+            {"title": "上线清单", "text": "持久化 checkpointer、超时取消、递归与业务预算、敏感工具审批、流式断开清理、指标告警；这些比换更强模型更影响稳定。"}
+          ]
+        }
+      ]
+    }
+  ],
+  "links": [
+    {"from": "PY00", "to": "FA01", "label": "Python 服务化"},
+    {"from": "FA01", "to": "FA02", "label": "上线加固"},
+    {"from": "FA02", "to": "LC01", "label": "接入模型与工具"},
+    {"from": "LC01", "to": "LG01", "label": "Agent 运行时"},
+    {"from": "LG01", "to": "LG02", "label": "生产编排"},
+    {"from": "PY00", "to": "LC01", "label": "Pydantic / async", "cross": true},
+    {"from": "FA02", "to": "LG02", "label": "SSE 流式", "cross": true},
+    {"from": "FA01", "to": "LG01", "label": "注入 ↔ 节点", "cross": true}
+  ]
+};
+const CHAPTERS = DATA.chapters;
+const LINKS = DATA.links;
+const chapterById = new Map(CHAPTERS.map(c => [c.id, c]));
+
+const STORAGE_KEY = "python-ai-course-kb-path-v1";
+let path = [];
+let activeDetail = "";
+
+function esc(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function wrap(text, maxChars) {
+  const chars = Array.from(text);
+  if (chars.length <= maxChars) return [text];
+  const lines = [];
+  for (let i = 0; i < chars.length; i += maxChars) {
+    lines.push(chars.slice(i, i + maxChars).join(""));
+  }
+  return lines;
+}
+
+function tspanLines(lines, x, gap) {
+  return lines.map((line, i) => `<tspan x="${x}" dy="${i === 0 ? 0 : gap}">${esc(line)}</tspan>`).join("");
+}
+
+function nodeSvg(opts) {
+  const {
+    cx, cy, w, h, code, title, sub, action, id = "", selected = false,
+    status, titleMax = 14, subMax = 19
+  } = opts;
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+  const titleLines = wrap(title, titleMax);
+  const subLines = wrap(sub, subMax);
+  const codeY = y + 21;
+  const titleStart = y + 43;
+  const subStart = titleStart + titleLines.length * 16 + 7;
+  const stroke = selected ? "var(--accent)" : "var(--stroke2)";
+  const fill = selected ? "var(--node-selected)" : "var(--node)";
+  const dot = status
+    ? `<circle cx="${x + w - 14}" cy="${y + 14}" r="4" fill="var(${status === "ok" ? "--success" : "--warning"})"/>`
+    : "";
+  return `
+    <g class="node" data-action="${action}" data-id="${esc(id)}" tabindex="0" role="button">
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${selected ? 2 : 1}"/>
+      ${dot}
+      <text x="${cx}" y="${codeY}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--link)" letter-spacing=".4">${esc(code)}</text>
+      <text x="${cx}" y="${titleStart}" text-anchor="middle" font-size="${titleMax <= 14 ? 13 : 12}" font-weight="600" fill="var(--text)">${tspanLines(titleLines, cx, 16)}</text>
+      <text x="${cx}" y="${subStart}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${tspanLines(subLines, cx, 15)}</text>
+    </g>`;
+}
+
+function renderL1() {
+  const edgeSvg = LINKS.map(link => {
+    const a = chapterById.get(link.from);
+    const b = chapterById.get(link.to);
+    if (!a || !b) return "";
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const line = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(${link.cross ? "--faint" : "--stroke2"})" stroke-width="${link.cross ? 1 : 1.5}" ${link.cross ? 'stroke-dasharray="5 5"' : ""}/>`;
+    const label = link.label
+      ? `<text x="${mx}" y="${my - 5}" text-anchor="middle" font-size="10" font-weight="500" fill="var(--faint)" stroke="var(--panel)" stroke-width="4" paint-order="stroke">${esc(link.label)}</text>`
+      : "";
+    return `<g>${line}${label}</g>`;
+  }).join("");
+
+  const nodesSvg = CHAPTERS.map(c => nodeSvg({
+    cx: c.x, cy: c.y, w: 180, h: 104,
+    code: c.code, title: c.title, sub: c.short,
+    action: "chapter", id: c.id,
+    status: c.status.includes("补强") ? "warn" : "ok"
+  })).join("");
+
+  return `<svg viewBox="0 0 1120 640" role="img" aria-label="L1 课程全景平面图">${edgeSvg}${nodesSvg}</svg>`;
+}
+
+function renderL2(chapter) {
+  const centerX = 560;
+  const centerY = 320;
+  const radiusX = 380;
+  const radiusY = 218;
+  const n = chapter.concepts.length;
+  const points = chapter.concepts.map((concept, i) => {
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return {
+      concept,
+      x: centerX + radiusX * Math.cos(angle),
+      y: centerY + radiusY * Math.sin(angle)
+    };
+  });
+  const edges = points.map(p =>
+    `<line x1="${centerX}" y1="${centerY}" x2="${p.x}" y2="${p.y}" stroke="var(--stroke2)" stroke-width="1.5"/>`
+  ).join("");
+  const center = nodeSvg({
+    cx: centerX, cy: centerY, w: 250, h: 104,
+    code: `${chapter.code} · L2`, title: chapter.title, sub: chapter.short,
+    action: "home", selected: true, titleMax: 13, subMax: 19
+  });
+  const nodes = points.map((p, i) => nodeSvg({
+    cx: p.x, cy: p.y, w: 224, h: 96,
+    code: `知识点 ${String(i + 1).padStart(2, "0")}`,
+    title: p.concept.title, sub: p.concept.brief,
+    action: "concept", id: p.concept.id, titleMax: 15, subMax: 19
+  })).join("");
+  return `<svg viewBox="0 0 1120 640" role="img" aria-label="L2 章节知识点图">${edges}${center}${nodes}</svg>`;
+}
+
+function renderL3(chapter, concept) {
+  const width = 1120;
+  const rootX = 560;
+  const rootY = 64;
+  const flow = concept.flow || null;
+  const flowCols = 4;
+  const stepW = 236;
+  const stepH = 104;
+  const stepGapX = 26;
+  const stepGapY = 38;
+  const rowStep = stepH + stepGapY;
+  const flowTop = 150;
+  const flowRows = flow ? Math.ceil(flow.length / flowCols) : 0;
+  const flowBottom = flow ? flowTop + (flowRows - 1) * rowStep + stepH : 118;
+  const cardsStart = flow ? flowBottom + 48 : 140;
+  const cardCols = 2;
+  const cardW = 506;
+  const cardH = 110;
+  const cardGapX = 28;
+  const cardGapY = 18;
+  const cardRows = Math.ceil(concept.details.length / cardCols);
+  const footerY = cardsStart + cardRows * cardH + (cardRows - 1) * cardGapY + 34;
+  const height = footerY + 18;
+
+  const flowPos = (i) => ({
+    row: Math.floor(i / flowCols),
+    x: 40 + (i % flowCols) * (stepW + stepGapX),
+    y: flowTop + Math.floor(i / flowCols) * rowStep
+  });
+
+  const defs = `<defs>
+    <marker id="kb-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="var(--stroke2)"/>
+    </marker>
+  </defs>`;
+
+  const root = nodeSvg({
+    cx: rootX, cy: rootY, w: 560, h: 84,
+    code: `${chapter.code} · L3`, title: concept.title, sub: concept.brief,
+    action: "chapter", id: chapter.id, selected: true, titleMax: 22, subMax: 24
+  });
+
+  const flowTitle = flow
+    ? `<text x="40" y="${flowTop - 16}" font-size="12" font-weight="600" fill="var(--muted)">执行流程 · 按序号阅读</text>`
+    : "";
+
+  const steps = flow ? flow.map((step, i) => {
+    const p = flowPos(i);
+    const labelLines = wrap(step.label, 22);
+    const descLines = wrap(step.desc, 20);
+    const descStart = p.y + (labelLines.length > 1 ? 64 : 54);
+    return `
+      <g>
+        <rect x="${p.x}" y="${p.y}" width="${stepW}" height="${stepH}" rx="12" fill="var(--node)" stroke="var(--stroke2)" stroke-width="1"/>
+        <circle cx="${p.x + 24}" cy="${p.y + 24}" r="11" fill="var(--bg)" stroke="var(--stroke)"/>
+        <text x="${p.x + 24}" y="${p.y + 28}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--muted)">${i + 1}</text>
+        <text x="${p.x + 42}" y="${p.y + 28}" font-size="11.5" font-weight="600" fill="var(--text)">${tspanLines(labelLines, p.x + 42, 14)}</text>
+        <text x="${p.x + 16}" y="${descStart}" font-size="10.5" fill="var(--muted)">${tspanLines(descLines, p.x + 16, 17)}</text>
+      </g>`;
+  }).join("") : "";
+
+  const arrows = flow ? flow.slice(0, -1).map((_, i) => {
+    const a = flowPos(i);
+    const b = flowPos(i + 1);
+    if (a.row === b.row) {
+      return `<line x1="${a.x + stepW}" y1="${a.y + stepH / 2}" x2="${b.x - 3}" y2="${b.y + stepH / 2}" stroke="var(--stroke2)" stroke-width="1.5" marker-end="url(#kb-arrow)"/>`;
+    }
+    const midY = a.y + stepH + stepGapY / 2;
+    return `<path d="M ${a.x + stepW / 2} ${a.y + stepH} V ${midY} H ${b.x + stepW / 2} V ${b.y - 3}" fill="none" stroke="var(--stroke2)" stroke-width="1.5" marker-end="url(#kb-arrow)"/>`;
+  }).join("") : "";
+
+  const cardsTitle = `<text x="40" y="${cardsStart - 14}" font-size="12" font-weight="600" fill="var(--muted)">细节索引 · 点击卡片高亮</text>`;
+
+  const cards = concept.details.map((detail, i) => {
+    const col = i % cardCols;
+    const row = Math.floor(i / cardCols);
+    const x = 40 + col * (cardW + cardGapX);
+    const top = cardsStart + row * (cardH + cardGapY);
+    const selected = activeDetail === detail.title;
+    const lines = wrap(detail.text, 35);
+    const fill = selected ? "var(--node-selected)" : "var(--node)";
+    const stroke = selected ? "var(--accent)" : "var(--stroke2)";
+    return `
+      <g class="node" data-action="detail" data-index="${i}" tabindex="0" role="button">
+        <rect x="${x}" y="${top}" width="${cardW}" height="${cardH}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${selected ? 2 : 1}"/>
+        <circle cx="${x + 26}" cy="${top + 26}" r="11" fill="var(--bg)" stroke="var(--stroke)"/>
+        <text x="${x + 26}" y="${top + 30}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--muted)">${i + 1}</text>
+        <text x="${x + 46}" y="${top + 31}" font-size="13.5" font-weight="600" fill="var(--text)">${esc(detail.title)}</text>
+        <text x="${x + 20}" y="${top + 58}" font-size="12" fill="var(--muted)">${tspanLines(lines, x + 20, 18)}</text>
+      </g>`;
+  }).join("");
+
+  const foot = `<text x="${width / 2}" y="${footerY}" text-anchor="middle" font-size="10.5" fill="var(--faint)">第三层为细节索引：执行流程在上、细节卡片在下；点击顶部节点返回第二层</text>`;
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="L3 知识点细节图">${defs}${root}${flowTitle}${steps}${arrows}${cardsTitle}${cards}${foot}</svg>`;
+}
+
+function render() {
+  const chapter = chapterById.get(path[0]);
+  const concept = chapter ? chapter.concepts.find(c => c.id === path[1]) : undefined;
+  const level = concept ? 3 : chapter ? 2 : 1;
+  if (!chapter && path.length) {
+    path = [];
+    activeDetail = "";
+  }
+
+  const crumbs = [];
+  crumbs.push(level === 1
+    ? `<span class="crumb current">课程全景</span>`
+    : `<button class="crumb" data-action="home">课程全景</button>`);
+  if (chapter) {
+    crumbs.push(`<span class="crumb-sep">/</span>`);
+    crumbs.push(level === 2
+      ? `<span class="crumb current">${esc(chapter.code)} ${esc(chapter.title)}</span>`
+      : `<button class="crumb" data-action="chapter" data-id="${esc(chapter.id)}">${esc(chapter.code)} ${esc(chapter.title)}</button>`);
+  }
+  if (concept) {
+    crumbs.push(`<span class="crumb-sep">/</span>`);
+    crumbs.push(`<span class="crumb current">${esc(concept.title)}</span>`);
+  }
+
+  let graph = "";
+  let info = "";
+
+  if (level === 1) {
+    graph = renderL1();
+    info = `
+      <div class="info">
+        <div class="info-main">
+          <div class="info-title">读图方式</div>
+          实线是建议学习路径，虚线是跨主题关联（例如 Python 底座 → LangChain 的 Pydantic/async，FastAPI 生产化 → LangGraph 的 SSE 流式）。点击任意章节节点进入第二层；节点右上角绿点=已落地/有配套实验，黄点=概念补强、待补实验。
+          <div class="legend-row">
+            <span class="legend-item"><span class="dot ok"></span>已落地 / 有配套实验</span>
+            <span class="legend-item"><span class="dot warn"></span>概念补强 / 待补实验</span>
+            <span class="legend-item"><span class="line-sample"></span>建议学习路径</span>
+            <span class="legend-item"><span class="line-sample dash"></span>跨主题关联</span>
+          </div>
+        </div>
+        <div class="info-side">
+          <div class="info-title">层级约定</div>
+          L1 章节平面图 → L2 章节内知识点图 → L3 知识点细节图。最多三层，不再向下展开；L3 点击卡片仅高亮，方便面试前快速扫读。
+        </div>
+      </div>`;
+  } else if (level === 2 && chapter) {
+    graph = renderL2(chapter);
+    const warn = chapter.status.includes("补强");
+    info = `
+      <div class="info">
+        <div class="info-main">
+          <div class="info-title">
+            ${esc(chapter.code)} 节点说明
+            <span class="badge ${warn ? "warn" : "ok"}">${esc(chapter.status)}</span>
+            <span class="source">参考：${esc(chapter.source)}</span>
+          </div>
+          ${esc(chapter.summary)}
+        </div>
+        <div class="info-side">点击外围知识点节点进入 L3；点击中心章节节点、面包屑或“返回上一层”回到 L1。</div>
+      </div>`;
+  } else if (level === 3 && chapter && concept) {
+    graph = renderL3(chapter, concept);
+    const selected = concept.details.find(d => d.title === activeDetail);
+    info = `
+      <div class="info">
+        <div class="info-main">
+          <div class="info-title">L3 · ${esc(chapter.code)} / ${esc(concept.title)}</div>
+          ${selected
+            ? `<span><strong style="color:var(--text)">${esc(selected.title)}：</strong>${esc(selected.text)}</span>`
+            : `<span>${esc(concept.brief)}。点击下方细节卡片可高亮；再次点击取消高亮。</span>`}
+        </div>
+        <div class="info-side">提示：L3 已是最细层；返回 L2 换知识点，或回到 L1 换章节。面试前可按“原理 → 取舍 → 易错点”口述每张卡片。</div>
+      </div>`;
+  }
+
+  document.getElementById("app").innerHTML = `
+    <div>
+      <div class="title-row">
+        <h1>Python AI 工程课 · FastAPI / LangChain / LangGraph 三层知识图索引</h1>
+        <span class="pill">最多 3 层 · 6 章 · 24 知识点</span>
+      </div>
+      <div class="subtitle">
+        L1 课程全景图 → 点击章节进入 L2 知识点图 → 点击知识点进入 L3 细节图。先看 FastAPI 服务化，再看 LangChain 抽象与 LangGraph 状态编排，逐层下钻到原理、取舍与面试口径。
+      </div>
+    </div>
+    <div class="topbar">
+      <div class="crumbs">
+        <span class="level-tag">L${level}</span>
+        ${crumbs.join("")}
+      </div>
+      <div class="actions">
+        <button class="btn" data-action="back" ${level === 1 ? "disabled" : ""}>返回上一层</button>
+        <button class="btn" data-action="home" ${level === 1 ? "disabled" : ""}>回到 L1</button>
+      </div>
+    </div>
+    <div class="svg-wrap">${graph}</div>
+    ${info}
+  `;
+}
+
+function savePath() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ path, activeDetail }));
+  } catch (_) {}
+}
+
+function go(changes) {
+  Object.assign(changes, {});
+  if (changes.path !== undefined) path = changes.path;
+  if (changes.activeDetail !== undefined) activeDetail = changes.activeDetail;
+  savePath();
+  render();
+}
+
+function currentChapter() {
+  return chapterById.get(path[0]);
+}
+function currentConcept() {
+  const chapter = currentChapter();
+  return chapter ? chapter.concepts.find(c => c.id === path[1]) : undefined;
+}
+
+function handleAction(action, target) {
+  if (action === "home") {
+    go({ path: [], activeDetail: "" });
+    return;
+  }
+  if (action === "back") {
+    if (path.length > 0) go({ path: path.slice(0, -1), activeDetail: "" });
+    return;
+  }
+  if (action === "chapter") {
+    const id = target.getAttribute("data-id");
+    if (id && chapterById.has(id)) go({ path: [id], activeDetail: "" });
+    return;
+  }
+  if (action === "concept") {
+    const chapter = currentChapter();
+    const id = target.getAttribute("data-id");
+    if (chapter && chapter.concepts.some(c => c.id === id)) {
+      go({ path: [chapter.id, id], activeDetail: "" });
+    }
+    return;
+  }
+  if (action === "detail") {
+    const concept = currentConcept();
+    const index = Number(target.getAttribute("data-index"));
+    if (concept && Number.isInteger(index) && concept.details[index]) {
+      const title = concept.details[index].title;
+      go({ activeDetail: activeDetail === title ? "" : title });
+    }
+  }
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target.closest("[data-action]") : null;
+  if (!target || target.disabled) return;
+  handleAction(target.getAttribute("data-action"), target);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const active = document.activeElement;
+  if (!(active instanceof Element) || !active.matches("[data-action]")) return;
+  event.preventDefault();
+  handleAction(active.getAttribute("data-action"), active);
+});
+
+(function restore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && Array.isArray(saved.path)) {
+      const chapter = chapterById.get(saved.path[0]);
+      if (!saved.path.length) {
+        path = [];
+      } else if (chapter && saved.path.length === 1) {
+        path = [chapter.id];
+      } else if (chapter && chapter.concepts.some(c => c.id === saved.path[1])) {
+        path = [chapter.id, saved.path[1]];
+        const concept = chapter.concepts.find(c => c.id === saved.path[1]);
+        if (typeof saved.activeDetail === "string" && concept && concept.details.some(d => d.title === saved.activeDetail)) {
+          activeDetail = saved.activeDetail;
+        }
+      }
+    }
+  } catch (_) {}
+})();
+
+render();
+</script>
+</body>
+</html>
