@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spring Boot / Spring Cloud 面试课 · 三层知识图索引</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --node: #ffffff;
+    --node-selected: #eef4ff;
+    --text: #17202b;
+    --muted: #5f6b7a;
+    --faint: #8a95a5;
+    --stroke: #d8dee8;
+    --stroke2: #c7d0dc;
+    --accent: #2f6bed;
+    --link: #2f6bed;
+    --success: #1f8a4c;
+    --success-bg: #eaf7ef;
+    --success-border: #bfe3cc;
+    --warning: #a96500;
+    --warning-bg: #fff5e5;
+    --warning-border: #f1d3a2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11151c;
+      --panel: #171c25;
+      --node: #1b222d;
+      --node-selected: #1e2b43;
+      --text: #e6ebf2;
+      --muted: #a3afbf;
+      --faint: #7c8898;
+      --stroke: #2a3341;
+      --stroke2: #364252;
+      --accent: #6d9bff;
+      --link: #7ea8ff;
+      --success: #5fd38d;
+      --success-bg: #173125;
+      --success-border: #27503b;
+      --warning: #f0b45a;
+      --warning-bg: #33270f;
+      --warning-border: #5a431d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+  }
+  .app {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 22px 20px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .title-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0; font-weight: 650; }
+  .pill {
+    display: inline-flex; align-items: center;
+    font-size: 12px; padding: 2px 9px; border-radius: 999px;
+    background: var(--panel); color: var(--muted);
+    border: 1px solid var(--stroke);
+    white-space: nowrap;
+  }
+  .subtitle { margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.65; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+    padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--stroke); background: var(--panel);
+  }
+  .crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+  .level-tag { font-size: 11px; font-weight: 700; color: var(--link); letter-spacing: .4px; }
+  .crumb {
+    border: none; background: transparent; padding: 0; font: inherit;
+    color: var(--link); cursor: pointer;
+  }
+  .crumb:hover { text-decoration: underline; }
+  .crumb.current { color: var(--text); font-weight: 600; cursor: default; text-decoration: none; }
+  .crumb-sep { color: var(--faint); }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    font-size: 12px; padding: 5px 11px; border-radius: 7px;
+    border: 1px solid var(--stroke2); background: var(--panel);
+    color: var(--text); cursor: pointer; font-family: inherit;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--link); }
+  .btn:disabled { color: var(--faint); cursor: default; opacity: .55; }
+  .svg-wrap {
+    overflow-x: auto; border-radius: 14px;
+  }
+  .svg-wrap svg {
+    width: 100%; height: auto; display: block;
+    min-width: 900px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 14px;
+  }
+  .node { cursor: pointer; }
+  .node:hover { opacity: .86; }
+  .node:focus { outline: none; }
+  .info {
+    display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+    padding: 12px 16px; border-radius: 10px;
+    border: 1px solid var(--stroke); background: var(--panel);
+    font-size: 12.5px; color: var(--muted); line-height: 1.65;
+  }
+  .info-main { flex: 1 1 600px; }
+  .info-side { flex: 0 1 310px; color: var(--faint); }
+  .info-title { color: var(--text); font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex; align-items: center;
+    font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid transparent;
+  }
+  .badge.ok { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+  .badge.warn { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+  .source { font-size: 11px; color: var(--faint); }
+  .legend-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; color: var(--faint); font-size: 12px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.ok { background: var(--success); }
+  .dot.warn { background: var(--warning); }
+  .line-sample { width: 22px; height: 0; border-top: 1.5px solid var(--stroke2); display: inline-block; }
+  .line-sample.dash { border-top: 1.5px dashed var(--faint); }
+  .flash { animation: flash .45s ease; }
+  @keyframes flash { from { opacity: .35; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+const DATA = {"chapters":[{"id":"S00","code":"S00","title":"IoC 与 Bean 生命周期","short":"refresh · 生命周期 · 三级缓存","x":130,"y":125,"status":"订正过关","source":"S00.md","summary":"容器 refresh、Bean 生命周期与三级缓存，是理解 AOP、事务、Feign 代理的地基；重点区分 BeanFactoryPostProcessor 与 BeanPostProcessor。","concepts":[{"id":"refresh","title":"refresh 主线","brief":"容器启动 12 步","flow":[{"label":"prepareRefresh","desc":"记录启动时间、活跃标志、校验必需属性、初始化监听器"},{"label":"obtainFreshBeanFactory","desc":"创建 DefaultListableBeanFactory，加载 BeanDefinition"},{"label":"prepareBeanFactory","desc":"设置类加载器、BeanPostProcessor、环境与依赖注入支持"},{"label":"postProcessBeanFactory","desc":"子类扩展点，Web 容器在此注册作用域等"},{"label":"invokeBFPP","desc":"执行 BeanFactoryPostProcessor，修改 BeanDefinition"},{"label":"registerBPP","desc":"注册 BeanPostProcessor，后面实例化时生效"},{"label":"initMessageSource","desc":"初始化国际化消息源"},{"label":"initEventMulticaster","desc":"初始化事件广播器"},{"label":"onRefresh","desc":"子类刷新钩子；Boot 在此创建 Web 服务器"},{"label":"registerListeners","desc":"注册监听器并广播早期事件"},{"label":"finishBeanFactoryInit","desc":"预实例化非懒加载单例，触发 Bean 生命周期与代理生成"},{"label":"finishRefresh","desc":"启动 LifecycleProcessor，发布 ContextRefreshedEvent"}],"details":[{"title":"prepareRefresh","text":"准备上下文：设置启动时间、活跃标志、initPropertySources、校验必需属性、初始化事件监听器集合。"},{"title":"obtainFreshBeanFactory","text":"创建 DefaultListableBeanFactory，加载 BeanDefinition；此时只是配方，还没有实例化业务 Bean。"},{"title":"BFPP → BPP → 单例","text":"先执行 BeanFactoryPostProcessor 改定义，再注册 BeanPostProcessor，随后预实例化单例、初始化消息源与事件广播器，最后 finishRefresh。"}]},{"id":"lifecycle","title":"Bean 生命周期","brief":"实例化 → 初始化 → 销毁","flow":[{"label":"实例化","desc":"构造器创建对象，属性尚未填充"},{"label":"属性填充","desc":"populateBean 注入依赖，可能触发依赖 Bean 创建"},{"label":"初始化前 BPP","desc":"BeanPostProcessor.postProcessBeforeInitialization"},{"label":"@PostConstruct","desc":"执行 @PostConstruct 注解方法"},{"label":"InitializingBean","desc":"调用 afterPropertiesSet()"},{"label":"init-method","desc":"执行自定义初始化方法"},{"label":"初始化后 BPP","desc":"postProcessAfterInitialization；AOP/事务代理在此生成"},{"label":"使用中","desc":"单例放入 singletonObjects 供业务使用"},{"label":"@PreDestroy","desc":"容器关闭时执行 @PreDestroy 注解方法"},{"label":"DisposableBean","desc":"调用 destroy() 与自定义销毁方法"}],"details":[{"title":"实例化","text":"构造器创建对象，此时属性未填充；构造器循环依赖无法靠三级缓存解决。"},{"title":"属性填充与初始化","text":"populateBean 注入依赖；执行 @PostConstruct、InitializingBean、init-method，以及 BeanPostProcessor 的前后钩子。"},{"title":"代理与销毁","text":"AOP 代理通常在初始化后置处理器中生成；单例销毁时执行 @PreDestroy 或 DisposableBean，非单例不由容器管理销毁。"}]},{"id":"three-cache","title":"三级缓存","brief":"循环依赖与 AOP 一致性","flow":[{"label":"创建 A","desc":"getBean(A) 首次创建"},{"label":"实例化 A","desc":"构造器执行，属性未填充"},{"label":"A 放三级缓存","desc":"ObjectFactory 放入 singletonFactories"},{"label":"填充 A 属性","desc":"发现依赖 B，转去创建 B"},{"label":"实例化 B","desc":"B 也先放入三级缓存"},{"label":"填充 B 属性","desc":"发现依赖 A，触发提前获取 A"},{"label":"拿 A 早期引用","desc":"从三级工厂生成（必要时含 AOP 代理）并升级到二级"},{"label":"B 完成初始化","desc":"B 放入一级缓存，供 A 注入"},{"label":"A 完成初始化","desc":"A 代理生成后放入一级缓存"},{"label":"清理二三级","desc":"移除 A 的早期引用与对象工厂"}],"details":[{"title":"三级分别存什么","text":"singletonObjects 放成品；earlySingletonObjects 放半成品；singletonFactories 放对象工厂，可提前暴露 AOP 代理引用。"},{"title":"为什么需要第三级","text":"有 AOP 时提前暴露的必须是代理对象且全局一致；第三级工厂在真正被提前引用时生成早期引用，兼顾普通对象与代理场景。"},{"title":"解决不了什么","text":"构造器注入循环依赖、非单例作用域、@Async 等代理场景无法靠三级缓存解决；可用 @Lazy、ObjectProvider 或重构。"}]},{"id":"extensions","title":"扩展点分工","brief":"BFPP vs BPP","details":[{"title":"BeanFactoryPostProcessor","text":"作用于 BeanDefinition 元数据，可修改属性、增删定义（占位符解析、自动配置等）；此时 Bean 尚未实例化。"},{"title":"BeanPostProcessor","text":"作用于 Bean 实例，在初始化前后增强（AOP、事务、@Async 等代理生成多在此处）。"},{"title":"@Bean 方法生命周期","text":"@Bean 方法本身由工厂创建；顺序是构造 → 依赖注入 → BPP 前置 → 初始化方法 → BPP 后置 → 可用。"}]}]},{"id":"S01","code":"S01","title":"Boot 启动与自动配置","short":"run 流程 · imports · 条件注解","x":390,"y":125,"status":"过关","source":"S01.md","summary":"从 SpringApplication.run() 到自动配置 imports 与条件注解，讲清 starter 为什么能自动生效、自定义 starter 怎么写、启动慢怎么查。","concepts":[{"id":"run","title":"启动流程","brief":"run 六步与事件","flow":[{"label":"new SpringApplication","desc":"推断应用类型，加载初始器与监听器，确定主类"},{"label":"prepareEnvironment","desc":"创建 Environment，加载配置文件/环境变量/命令行参数"},{"label":"createApplicationContext","desc":"按应用类型创建 Servlet/Reactive 上下文"},{"label":"prepareContext","desc":"设置环境、注册初始器、加载主配置类"},{"label":"refreshContext","desc":"调用 refresh()；内部 refresh 12 步并启动 Web 服务器"},{"label":"afterRefresh","desc":"refresh 后扩展钩子（默认空实现）"},{"label":"callRunners","desc":"调用 ApplicationRunner / CommandLineRunner"},{"label":"ready","desc":"发布 ApplicationReadyEvent；失败则走失败分析器"}],"details":[{"title":"new SpringApplication","text":"推断应用类型（Servlet/Reactive/None）、加载初始器与监听器、确定主类。"},{"title":"prepareEnvironment","text":"准备并发布 EnvironmentPrepared 事件，加载配置文件、命令行参数、环境变量等属性源。"},{"title":"refreshContext","text":"创建 ApplicationContext 并 refresh：BeanFactory 准备、BFPP、BPP、单例实例化、Finishers、事件发布。"},{"title":"runners","text":"refresh 后调用 ApplicationRunner/CommandLineRunner，最后发布 ready 事件；启动失败走失败分析器。"}]},{"id":"annotation","title":"@SpringBootApplication","brief":"三个注解合体","details":[{"title":"@SpringBootConfiguration","text":"标记主配置类，本质是 @Configuration，可被其他配置类替换。"},{"title":"@ComponentScan","text":"默认扫描主类所在包及子包，注册 @Component、@Service、@Repository、@Controller 等。"},{"title":"@EnableAutoConfiguration","text":"核心是 @AutoConfigurationPackage 与 @Import(AutoConfigurationImportSelector.class)，负责导入自动配置类。"}]},{"id":"autoconfig","title":"自动配置原理","brief":"imports + 条件注解","flow":[{"label":"@EnableAutoConfiguration","desc":"@SpringBootApplication 组合注解之一"},{"label":"ImportSelector","desc":"AutoConfigurationImportSelector 被 @Import 加载"},{"label":"读取 imports","desc":"读取 META-INF/spring/...AutoConfiguration.imports"},{"label":"去重与排除","desc":"合并候选并去掉 exclude / 重复项"},{"label":"条件评估","desc":"@ConditionalOnClass、MissingBean、Property 等过滤"},{"label":"排序","desc":"按 @AutoConfigureBefore/After 与 Order 排序"},{"label":"注册定义","desc":"把通过的自动配置类注册为 BeanDefinition"},{"label":"实例化生效","desc":"后续 Bean 实例化，用户自定义 Bean 优先生效"}],"details":[{"title":"AutoConfiguration.imports","text":"Boot 3 通过 META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports 列出候选配置，替代旧 spring.factories。"},{"title":"条件注解","text":"@ConditionalOnClass 类路径存在、@ConditionalOnMissingBean 用户未定义、@ConditionalOnProperty 开关匹配、@ConditionalOnWebApplication 等。"},{"title":"顺序与排除","text":"@AutoConfigureBefore/After 控制顺序；@SpringBootApplication(exclude=...) 或 spring.autoconfigure.exclude 排除；--debug 可看条件报告。"}]},{"id":"starter","title":"自定义 starter","brief":"组成约定与排查","details":[{"title":"组成","text":"自动配置类 + @ConfigurationProperties 属性类 + 自动配置 imports 文件 + 可选切面或客户端封装。"},{"title":"命名与注册","text":"官方 starter 与 xxx-spring-boot-autoconfigure 分离；业务 starter 直接提供自动配置并在 imports 中登记。"},{"title":"启动慢排查","text":"用 --debug 或 Actuator conditions/beans 看条件评估与 Bean 初始化耗时；排查大扫描、慢连接、远程配置和阻塞初始化。"}]}]},{"id":"S02","code":"S02","title":"Web 一次请求链路","short":"DispatcherServlet · 异常 · SSE","x":660,"y":125,"status":"过关","source":"S02.md","summary":"一次 HTTP 请求从 Filter 到 DispatcherServlet、参数返回值、全局异常、Interceptor/AOP，再到 SSE 异步与跨线程上下文。","concepts":[{"id":"dispatcher","title":"DispatcherServlet 流程","brief":"HandlerMapping → Adapter","flow":[{"label":"FilterChain","desc":"容器 Filter 链预处理请求，进入 DispatcherServlet"},{"label":"DispatcherServlet","desc":"service() 根据请求方法选择处理策略"},{"label":"HandlerMapping","desc":"匹配 URL 与方法，得到 Handler + 拦截器链"},{"label":"preHandle","desc":"顺序执行拦截器 preHandle，返回 false 直接中断"},{"label":"HandlerAdapter","desc":"找到适配器，ArgumentResolver 解析参数并反射调用 Controller"},{"label":"返回值处理","desc":"ReturnValueHandler 处理 @ResponseBody 或视图名；Converter 写响应体"},{"label":"postHandle","desc":"拦截器后置处理，视图渲染前；已写响应体时无法改 body"},{"label":"afterCompletion","desc":"完成清理并返回响应；异常走 HandlerExceptionResolver"}],"details":[{"title":"入口","text":"FilterChain 进入 DispatcherServlet.service，按请求方法找 HandlerMapping，得到 HandlerExecutionChain（Handler + 拦截器）。"},{"title":"适配与执行","text":"找 HandlerAdapter（如 RequestMappingHandlerAdapter）解析参数、调用 Controller，并处理返回值和异常。"},{"title":"结果写出","text":"返回 ModelAndView/ResponseEntity/@ResponseBody 时由消息转换器写响应体；返回视图名则渲染视图后写回。"}]},{"id":"converter","title":"参数与返回值","brief":"Resolver + MessageConverter","details":[{"title":"参数解析","text":"HandlerMethodArgumentResolver 处理 @RequestBody、@RequestParam、@PathVariable、HttpServletRequest 等参数。"},{"title":"消息转换","text":"HttpMessageConverter 读写 JSON（Jackson）；@RequestBody 读请求体，@ResponseBody 写响应体。"},{"title":"返回写出时机","text":"异步返回（Callable/DeferredResult/SseEmitter）在异步结果回填后才写响应；同步返回由返回值处理器写。"}]},{"id":"exception","title":"全局异常与 415/400","brief":"异常分层与发生阶段","details":[{"title":"@RestControllerAdvice","text":"捕获 Controller 抛出且被 @ExceptionHandler 匹配的异常，统一转换为错误响应。"},{"title":"Filter 异常","text":"Filter 在 DispatcherServlet 之外，异常进不了 ControllerAdvice，需要 Filter 内处理或 ErrorController/容器错误页兜底。"},{"title":"415 vs 400","text":"415 多在消息转换/内容协商阶段：Content-Type 不支持或缺少可读 body；400 多为参数校验失败、JSON 无法解析或漏必填参数。"}]},{"id":"filter","title":"Filter/Interceptor/AOP","brief":"边界与执行位置","details":[{"title":"Filter","text":"Servlet 容器/Spring Boot 层，包装所有请求，可做鉴权、TraceId、编码、CORS；不进入 DispatcherServlet 异常链。"},{"title":"Interceptor","text":"HandlerInterceptor 有 preHandle/postHandle/afterCompletion，能拿到 HandlerMethod；postHandle 在视图渲染前，返回体已写时改不了 body。"},{"title":"AOP 与 Advice","text":"AOP 按方法代理增强（事务、日志）；ResponseBodyAdvice 在返回体写出前改写 body；颗粒度和位置不同。"}]},{"id":"sse","title":"SSE 与上下文","brief":"长连接与线程时机","details":[{"title":"异步模式","text":"SseEmitter/DeferredResult 开启 async，容器工作线程在进入异步模式后归还；结果到达由异步线程 dispatch 回调。"},{"title":"资源占用","text":"长连接占用连接与 Emitter 引用、异步上下文与超时任务；要设置超时，完成/异常时移除并关闭。"},{"title":"跨线程上下文","text":"ThreadLocal 不随异步传递；线程池复用要 TaskDecorator 复制/清理 MDC、Trace 上下文，避免丢失与串号。"}]}]},{"id":"S03","code":"S03","title":"数据访问与事务","short":"HikariCP · 传播行为 · 慢 SQL","x":930,"y":125,"status":"过关","source":"S03.md","summary":"HikariCP 连接池耗尽、@Transactional 失效场景、传播行为与连接占用、隔离级别与锁、慢 SQL 与索引治理。","concepts":[{"id":"hikari","title":"HikariCP","brief":"连接池与耗尽排查","details":[{"title":"获取连接","text":"从池并发队列/空闲列表拿连接；无空闲时按 connectionTimeout 等待，底层 driver 创建连接受 maximumPoolSize 限制。"},{"title":"耗尽排查","text":"常见原因：长事务占连接、慢 SQL、连接泄漏（未关）、连接创建慢、并发超过池上限；看指标、线程 dump 与连接持有时间。"},{"title":"不是线程池","text":"连接池管 JDBC 连接的复用与阻塞等待，线程池管线程；耗尽现象是请求线程等待连接，线程本身可能还活着。"}]},{"id":"transaction-proxy","title":"事务代理","brief":"@Transactional 失效场景","flow":[{"label":"进入代理","desc":"调用经过 Spring AOP 事务代理对象"},{"label":"解析事务属性","desc":"读取传播行为、隔离级别、rollbackFor、timeout、只读"},{"label":"获取/挂起连接","desc":"按传播行为加入已有事务、新建事务或挂起外层"},{"label":"开启事务","desc":"setAutoCommit(false)；异常转换为运行时异常"},{"label":"执行业务方法","desc":"连接绑定到线程事务资源中，DAO 复用同一连接"},{"label":"决定提交或回滚","desc":"正常提交；抛出匹配回滚规则的异常则回滚"},{"label":"清理并释放","desc":"恢复挂起事务，释放连接回连接池"}],"details":[{"title":"原理","text":"事务管理器 + AOP 代理：方法前后从数据源获取连接、setAutoCommit(false)、提交/回滚、释放连接。"},{"title":"失效场景","text":"同类自调用绕过代理、非 public、异常被吞或未匹配 rollbackFor、在新线程执行、传播设置不当、类未被 Spring 管理。"},{"title":"回滚规则","text":"默认 RuntimeException/Error 回滚，受检异常不回滚；可用 rollbackFor=Exception.class；只读事务可优化。"}]},{"id":"propagation","title":"传播行为","brief":"REQUIRED / REQUIRES_NEW / NESTED","details":[{"title":"REQUIRED","text":"默认：有事务加入，无则新建；内层异常标记回滚时外层也受影响，除非内层捕获并正确处理。"},{"title":"REQUIRES_NEW","text":"挂起外层、独立新建事务和连接；内层提交/回滚不影响外层；嵌套调用占两个连接，池小会池内死锁。"},{"title":"NESTED 与其他","text":"NESTED 是同一连接保存点，子事务回滚不影响外层；SUPPORTS/NOT_SUPPORTED/NEVER/MANDATORY 控制是否沿用事务。"}]},{"id":"isolation","title":"隔离级别与锁","brief":"MVCC、间隙锁与死锁","details":[{"title":"隔离级别","text":"读未提交、读已提交、可重复读、串行化；MySQL InnoDB 默认 RR，通过 MVCC + next-key lock 解决幻读。"},{"title":"锁与死锁","text":"行锁基于索引；条件无索引会锁大量行/表；两个事务按相反顺序更新易死锁，靠固定顺序、短事务、超时重试。"},{"title":"长事务风险","text":"undo 膨胀、锁持有久、连接占用、主从延迟；排查 innodb_trx 与慢日志，拆分事务。"}]},{"id":"slow-sql","title":"慢 SQL 与索引","brief":"Explain 与治理","details":[{"title":"Explain 看什么","text":"type、key、rows、Extra：全表扫描、索引失效、Using filesort/临时表；不要只看执行时间。"},{"title":"索引失效","text":"函数/表达式、隐式类型转换、前导模糊 LIKE '%x'、or 混用、最左前缀不匹配、优化器估算回表成本高。"},{"title":"治理","text":"覆盖索引、分页改写、批量操作、避免大事务与大返回集；开慢 SQL 日志与 APM，压测验证。"}]}]},{"id":"S04","code":"S04","title":"配置与可观测性","short":"优先级 · Actuator · 优雅停机","x":930,"y":315,"status":"补测跳过","source":"S04.md","summary":"配置优先级与环境变量映射、@ConfigurationProperties 校验、Actuator 探针语义、指标高基数与优雅停机时间窗。","concepts":[{"id":"priority","title":"配置优先级","brief":"越靠运行时越优先","details":[{"title":"前四名","text":"命令行参数 > SPRING_APPLICATION_JSON > -D 系统属性 > 操作系统环境变量。"},{"title":"配置文件顺序","text":"外部 profile 配置 > 包内 profile 配置 > 外部默认配置 > 包内默认配置 > 默认值；外部覆盖包内、profile 覆盖默认。"},{"title":"口诀纠正","text":"不是越灵活越优先，而是越靠近部署运行时、越具体、越晚绑定优先级越高。"}]},{"id":"binding","title":"环境变量与绑定","brief":"松散绑定与校验","details":[{"title":"映射规则","text":"点变下划线且去连字符转大写：demo.rate-limit.permits → DEMO_RATELIMIT_PERMITS。"},{"title":"@ConfigurationProperties","text":"成组绑定、支持松散绑定、批量校验、@Validated，适合复杂配置；@Value 只适合单值。"},{"title":"校验与注册","text":"@ConfigurationProperties + @Validated + @Min(1)；注册用 @EnableConfigurationProperties、@ConfigurationPropertiesScan 或 @Component。"}]},{"id":"actuator","title":"Actuator 与健康","brief":"liveness / readiness","details":[{"title":"暴露与安全","text":"只暴露必要 endpoint；结合 Spring Security 加固 /actuator/**，敏感 env/heapdump 不对外网开放。"},{"title":"liveness","text":"应用自身是否存活、是否需要重启；不查 DB/Redis 等外部依赖，避免外部抖动导致重启。"},{"title":"readiness","text":"是否可以接流量；可包含 DB/Redis 等依赖检查；准备停服时返回 REFUSING_TRAFFIC。"}]},{"id":"metrics","title":"指标与日志","brief":"高基数与观测三支柱","details":[{"title":"高基数 tag","text":"userId、orderId、traceId 这类高基数值放指标会造成指标爆炸，应放日志/链路；指标只留低基数维度。"},{"title":"Metrics / Logs / Traces","text":"指标看趋势告警，日志看细节，链路看调用与耗时；用 traceId 关联，日志输出 MDC correlation。"},{"title":"Micrometer","text":"统一指标门面，Boot 3 接 Prometheus/OTLP；自定义 Timer/Counter 用低基数 tag，Gauge 配缓存。"}]},{"id":"graceful","title":"优雅停机","brief":"graceful 与 preStop 时间窗","flow":[{"label":"收到终止信号","desc":"K8s 开始删除 Pod，发送 SIGTERM 或执行 preStop"},{"label":"preStop 等待","desc":"等待 Endpoint 摘流传播，避免新流量继续打进来"},{"label":"readiness 拒流","desc":"readiness 返回 REFUSING_TRAFFIC"},{"label":"停止接收新请求","desc":"Web 容器关闭监听/拒绝新连接"},{"label":"等待在途请求","desc":"graceful shutdown，上限 timeout-per-shutdown-phase"},{"label":"销毁容器资源","desc":"关闭 ApplicationContext，销毁连接池、线程池、MQ 消费者"},{"label":"进程退出","desc":"必须在 terminationGracePeriodSeconds 内完成"}],"details":[{"title":"Spring 顺序","text":"先停止接新请求（readiness 进入拒流），再等在途请求完成，最后销毁容器/连接池/线程池释放资源。"},{"title":"时间参数","text":"server.shutdown=graceful 与 spring.lifecycle.timeout-per-shutdown-phase（默认 30s）。"},{"title":"K8s preStop","text":"解决 Endpoint 摘流传播延迟；preStop 等待 + readiness 摘流后，terminationGracePeriodSeconds 必须覆盖 preStop + 优雅停机时间。"}]}]},{"id":"S05","code":"S05","title":"微服务与 Nacos","short":"拆分 · AP/CP · 动态刷新","x":660,"y":315,"status":"补测跳过","source":"S05.md","summary":"拆分取舍、Nacos 临时/持久实例的 AP/CP 取舍、本地缓存与推拉对账、8848/9848/9849 端口、RefreshScope 刷新边界。","concepts":[{"id":"split","title":"服务拆分","brief":"领域、团队与数据","details":[{"title":"业务领域","text":"按业务能力/限界上下文拆；子系统数据独立，避免共享库强耦合；不是按 Controller/Service 技术层拆。"},{"title":"团队与节奏","text":"围绕发布节奏和团队边界；拆太细远程调用放大、分布式问题增多；先问拆分的收益是什么。"},{"title":"远程调用代价","text":"网络不可靠、延迟、部分失败、事务一致性、链路与排查复杂度上升；拆前先评估边界。"}]},{"id":"cap","title":"CAP 与实例类型","brief":"临时 AP / 持久 CP","details":[{"title":"临时实例","text":"一般微服务，AP 优先；Distro 协议 + 客户端心跳，健康实例列表高可用。"},{"title":"持久实例","text":"如 DB/Redis 等基础服务，CP 优先；Raft 一致性 + 服务端主动探测。"},{"title":"表述口径","text":"不是整个 Nacos 选一个 CAP，而是按实例类型分别取舍；Nacos 2.x 使用 gRPC 长连接（9848/9849）。"}]},{"id":"discovery","title":"注册发现与缓存","brief":"本地缓存与推拉结合","details":[{"title":"本地缓存","text":"消费者本地内存缓存实例列表，另有磁盘快照；不每次调用都问 Nacos，降低延迟并抗 Nacos 故障。"},{"title":"推送与对账","text":"Nacos 推送变更，客户端结合定时拉取/对账容错；断连时可能有短窗口旧列表。"},{"title":"Nacos 挂了","text":"已有调用继续；配置不能刷新；新实例发现和上下线感知受影响；不是整站不可用。"}]},{"id":"ports","title":"端口与故障","brief":"8848 / 9848 / 9849","details":[{"title":"三个端口","text":"8848 HTTP/OpenAPI；9848 gRPC 客户端长连接（请求、注册、配置监听）；9849 gRPC 集群/服务端通信。"},{"title":"只开 8848","text":"gRPC 长连接建不起来，实例注册/配置监听异常；报端口或连接错误时先查 9848/9849。"},{"title":"常见故障","text":"客户端心跳丢失/断连剔除、磁盘快照恢复、多地址集群；配置监听失败不影响已加载配置。"}]},{"id":"config-refresh","title":"配置中心与动态刷新","brief":"@RefreshScope 与不可刷新项","flow":[{"label":"修改配置","desc":"在 Nacos 控制台或 API 发布配置变更"},{"label":"推送变更","desc":"Nacos 2.x 通过 gRPC 长连接推送 dataId 变更"},{"label":"客户端监听","desc":"NacosConfigDataChangeListener 拉取新内容"},{"label":"刷新 Environment","desc":"ContextRefresher.updateEnvironment 重建属性源"},{"label":"发布事件","desc":"EnvironmentChangeEvent / RefreshScopeRefreshedEvent"},{"label":"@RefreshScope 失效","desc":"作用域缓存清理，下次访问重建目标 Bean"},{"label":"重新绑定属性","desc":"@ConfigurationProperties Bean 由 rebinder 重新绑定"},{"label":"不可刷新项","desc":"数据源/端口/线程池/静态字段等需重启或自定义刷新"}],"details":[{"title":"模型与链路","text":"namespace 隔离环境、group 分组、dataId 具体文件；推送 → 客户端监听 → 刷新上下文 → 发布事件。"},{"title":"@RefreshScope","text":"作用域代理，刷新后标记销毁，下次访问懒重建；普通单例 @Value 不会自动变；@ConfigurationProperties 由 rebinder 重新绑定。"},{"title":"刷新不了","text":"数据源、端口、日志路径、线程池核心参数、静态/final 字段、已创建的连接/Bean 等启动期配置刷不了，需重启或自定义。"}]}]},{"id":"S06","code":"S06","title":"Feign + LoadBalancer","short":"JDK 代理 · 配置 · 超时重试","x":390,"y":315,"status":"过关","source":"S06.md","summary":"Feign 从 Registrar 到 FactoryBean 再到 JDK 动态代理的生成链路，配置类与子上下文、LB 与 Nacos 缓存、超时重试与幂等。","concepts":[{"id":"feign-proxy","title":"代理生成","brief":"Registrar + FactoryBean","flow":[{"label":"@EnableFeignClients","desc":"通过 @Import 引入 FeignClientsRegistrar"},{"label":"扫描接口","desc":"Registrar 扫描 @FeignClient 接口（不是组件扫描）"},{"label":"注册 FactoryBean","desc":"为每个接口注册 FeignClientFactoryBean 的 BeanDefinition"},{"label":"创建 Bean","desc":"BeanFactory 创建 FactoryBean 并调用 getObject()"},{"label":"取客户端配置","desc":"从 FeignContext 子上下文拿 Encoder/Decoder/拦截器/Contract"},{"label":"生成 JDK 代理","desc":"ReflectiveFeign.newInstance 生成动态代理，不是 Spring AOP"},{"label":"方法处理器","desc":"每个接口方法映射一个 SynchronousMethodHandler"},{"label":"发起调用","desc":"拦截器 → 编码 → LB 选实例/HTTP Client → 解码返回"}],"details":[{"title":"注册阶段","text":"@EnableFeignClients 导入 FeignClientsRegistrar（ImportBeanDefinitionRegistrar），扫描 @FeignClient 接口并注册 FeignClientFactoryBean 的 BeanDefinition。"},{"title":"创建阶段","text":"BeanFactory 创建 FactoryBean 并调用 getObject()，经 FeignContext 获取配置后由 ReflectiveFeign 生成 JDK 动态代理；不是 Spring AOP。"},{"title":"方法处理器","text":"每个接口方法对应一个 MethodHandler（SynchronousMethodHandler），负责请求模板、编码、拦截器、发送和解码。"}]},{"id":"feign-config","title":"配置与子上下文","brief":"name / path / configuration","details":[{"title":"name","text":"服务发现名 + 默认 Bean 名/contextId + 属性配置键；多个接口调同一服务时需用 contextId 区分避免冲突。"},{"title":"path","text":"统一路径前缀，拼接在方法映射之上；直连可用 url 替代 name。"},{"title":"configuration","text":"注解引用的 Java 配置类，放入该客户端子上下文（FeignClientSpecification）；不要标 @Configuration 放组件扫描包，避免全局污染。"}]},{"id":"feign-chain","title":"调用链路","brief":"LB 与 Nacos 缓存","details":[{"title":"出站流程","text":"RequestInterceptor → Encoder → LoadBalancerFeignClient/HTTP 客户端（如 HC5）→ 解码；拦截器只作用于 Feign 出站。"},{"title":"负载均衡","text":"lb:// 服务名从 Spring Cloud LoadBalancer 取实例，底层读 Nacos 本地缓存；默认轮询，可换随机/权重/同区域。"},{"title":"常见误区","text":"@Component 在 @FeignClient 接口上通常无害（接口被扫描跳过）；配置里的 @Bean RequestInterceptor 必须在客户端子上下文注册才生效。"}]},{"id":"timeout","title":"超时与重试","brief":"预算递减与重试默认值","details":[{"title":"超时预算","text":"调用链逐层递减（上游 > 下游总和），避免下级长耗时拖死上级；Feign connect/read 超时要小于网关和上游。"},{"title":"重试默认","text":"默认 NEVER_RETRY；接 Spring Retry 后 LoadBalancer 重试默认只对幂等 GET（retryOnAllOperations=false）。"},{"title":"风险","text":"框架只看 HTTP 方法名，GET 也可能改数据；写接口超时重试会重复扣减等，必须业务幂等。"}]},{"id":"idempotent","title":"读超时与幂等","brief":"两种结果与幂等键","details":[{"title":"读超时两种状态","text":"下游可能没收到请求，也可能已处理成功只是响应慢；不能简单认为失败，写接口必须用幂等键判重。"},{"title":"幂等实现","text":"申请一次性 token 或业务唯一键，幂等表唯一约束；重复请求返回首次结果，不重复执行。"},{"title":"LB 与一致性哈希","text":"一致性哈希代价是扩缩容节点重分布与热点，不是单点故障；LB 重试默认仅幂等 GET。"}]}]},{"id":"S07","code":"S07","title":"Gateway + Sentinel","short":"过滤器链 · 限流 · 熔断降级","x":130,"y":315,"status":"过关","source":"S07.md","summary":"Gateway 事件循环与过滤器链、限流算法与集群令牌桶、Sentinel 滑动窗口与熔断状态机、@SentinelResource 匹配规则与接入配置。","concepts":[{"id":"gateway-chain","title":"Gateway 链路","brief":"事件循环 + 过滤器链","flow":[{"label":"客户端请求","desc":"请求进入 Reactor Netty Server"},{"label":"事件循环","desc":"少量 EventLoop 线程非阻塞处理大量连接"},{"label":"DispatcherHandler","desc":"WebFlux 中央调度器分发请求"},{"label":"匹配路由","desc":"RoutePredicateHandlerMapping 按断言找到 Route"},{"label":"合并过滤器","desc":"FilteringWebHandler 合并 GlobalFilter + GatewayFilter 并排序"},{"label":"鉴权/限流/改写","desc":"过滤器链执行鉴权、RequestRateLimiter、StripPrefix、改头"},{"label":"解析 lb://","desc":"ReactiveLoadBalancerClientFilter 取 Nacos 实例并改写目标地址"},{"label":"转发请求","desc":"NettyRoutingFilter 用响应式 HTTP Client 转发到下游"},{"label":"写回响应","desc":"NettyWriteResponseFilter 把下游响应回写客户端"}],"details":[{"title":"请求入口","text":"Reactor Netty 事件循环接收请求，DispatcherHandler 分发，RoutePredicateHandlerMapping 匹配断言得到路由。"},{"title":"过滤器合并","text":"FilteringWebHandler 合并 GlobalFilter 与 GatewayFilter 并排序，形成洋葱模型；鉴权、限流、改头、去前缀在此执行。"},{"title":"转发与写回","text":"ReactiveLoadBalancerClientFilter 解析 lb://，NettyRoutingFilter 转发，NettyWriteResponseFilter 写回响应。"}]},{"id":"blocking","title":"阻塞风险与路由","brief":"WebFlux 事件循环","details":[{"title":"线程模型","text":"少量事件循环线程处理大量请求；任何同步阻塞（同步 HTTP、JDBC、sleep、大日志）都会卡住该线程上的所有请求。"},{"title":"约束","text":"网关过滤器内只做非阻塞/响应式调用，不直接查 DB，重活放到下游服务。"},{"title":"路由配置","text":"id、uri: lb://服务名、predicates(Path)、filters(StripPrefix/RequestRateLimiter)；lb:// 依赖注册中心与 LB。"}]},{"id":"rate-limit","title":"限流","brief":"算法与集群令牌桶","details":[{"title":"RequestRateLimiter","text":"基于 Redis 的令牌桶：key-resolver 决定限流维度，replenishRate 填充速率，burstCapacity 桶容量；需 reactive Redis 与 KeyResolver Bean。"},{"title":"算法对比","text":"固定窗口边界可放 2 倍突发；滑动窗口平滑；漏桶恒定流出；令牌桶允许突发。"},{"title":"集群限流","text":"多网关连接同一 Redis、同 DB、同 routeId + key 才是同一令牌桶；Sentinel 集群流控需 token server 协调。"}]},{"id":"sentinel-window","title":"Sentinel 滑动窗口","brief":"LeapArray 复用","details":[{"title":"数据结构","text":"LeapArray 环形数组默认 2 格 × 500ms，每格 MetricBucket 用 LongAdder 统计通过、拒绝、异常、RT。"},{"title":"过期复用","text":"当前时间窗口推进后，过期的格子原地重置复用，避免频繁创建对象；统计是近似滑动窗口。"},{"title":"规则管理","text":"规则默认内存态，重启丢失；接 Nacos datasource 持久化，rule-type 决定 flow/degrade 规则管理器。"}]},{"id":"circuit-breaker","title":"熔断与降级","brief":"状态机与 @SentinelResource","details":[{"title":"熔断状态机","text":"CLOSED 正常统计 → 慢调用比例/异常比例/异常数超阈值进 OPEN 快速失败 → 冷却后 HALF_OPEN 探测 → 成功回 CLOSED 重置统计，失败回 OPEN 重新计时。"},{"title":"阈值参数","text":"slowRatioThreshold、count、timeWindow、minRequestAmount 最小请求数；流量小需 minRequestAmount 防误熔断。"},{"title":"@SentinelResource","text":"AOP 执行 SphU.entry，捕获 BlockException 反射找 blockHandler（同类/public/同参数 + 末尾 BlockException/返回类型匹配）；fallback 处理业务异常；跨类 blockHandlerClass 需 static。"}]},{"id":"avalanche","title":"雪崩与接入配置","brief":"分工、控制台与 Nacos","details":[{"title":"防护分工","text":"超时 → 隔离 → 限流 → 熔断 → 降级 → 重试预算 → 系统保护；避免共享线程池被慢依赖占满。"},{"title":"雪崩流程","text":"慢依赖占满线程/连接 → 上游超时 → 重试放大 → 级联雪崩；止血先限流熔断降级，再修根因。"},{"title":"接入配置","text":"引入 sentinel starter；dashboard 配 transport.dashboard/port 8719/eager=true；一个控制台管 N 个实例，每实例只连一个 dashboard；Nacos datasource 配 flow/degrade。"}]}]},{"id":"S08","code":"S08","title":"分布式事务与一致性","short":"AT · TCC · Outbox · 事务消息","x":130,"y":505,"status":"过关","source":"S08.md","summary":"跨服务事务边界、Seata AT 的 undo_log 与全局锁、TCC 空回滚/悬挂、Outbox 与 RocketMQ 半消息、各方案不适合场景与选型顺序。","concepts":[{"id":"local-2pc","title":"本地事务与 2PC","brief":"边界与 XA","details":[{"title":"本地事务边界","text":"跨服务各自连接、各自本地事务，可能出现部分提交；@Transactional 只在同一线程同一连接传播。"},{"title":"2PC / XA","text":"Prepare 阶段锁资源直到全局提交，协调者单点、阻塞、性能差；XA 强一致但资源锁定久。"},{"title":"方案地图","text":"强一致：AT/TCC/XA；最终一致：本地消息表、事务消息、SAGA；按业务一致性、并发、改造成本选。"}]},{"id":"at","title":"Seata AT","brief":"undo_log + 全局锁","flow":[{"label":"@GlobalTransactional","desc":"TM 拦截入口方法，向 TC 申请全局事务并生成 XID"},{"label":"XID 透传","desc":"Feign/RPC 调用把 XID 传到下游 RM"},{"label":"SQL 拦截","desc":"AT 代理解析 SQL，查询 before image，执行并生成 after image"},{"label":"写 undo_log","desc":"与业务 SQL 同一本地事务写入 undo_log"},{"label":"注册分支/全局锁","desc":"RM 向 TC 注册分支并申请行键全局锁（TC 逻辑锁）"},{"label":"提交本地事务","desc":"本地事务提交，释放本地行锁；全局锁仍持有"},{"label":"二阶段全局提交","desc":"TC 通知 RM 提交：异步删除 undo_log"},{"label":"二阶段全局回滚","desc":"TC 通知回滚：校验 after image 防脏写，按 before image 反向补偿并删日志"}],"details":[{"title":"角色与 XID","text":"TC 事务协调者、TM 事务管理器（@GlobalTransactional）、RM 资源管理器；XID 随调用透传并绑定分支。"},{"title":"一阶段","text":"拦截 SQL：查 before image、执行、生成 after image，同本地事务写 undo_log、向 TC 注册分支并申请行键全局锁，然后提交本地事务。"},{"title":"二阶段","text":"全局提交异步删 undo_log；回滚校验 after image（脏写检测）后按 before image 反向补偿再删日志；默认全局读未提交。"}]},{"id":"global-lock","title":"全局锁与热点","brief":"逻辑锁与冲突缓解","details":[{"title":"锁是什么","text":"TC 逻辑锁：key=resourceId+tableName+行键（主键/唯一键），存 TC lock_table；不是业务库行锁，本地行锁一阶段提交即释放。"},{"title":"持锁时间","text":"全局锁持有到全局二阶段结束；热点行（秒杀库存）并发全局事务会大量冲突重试，AT 不适合热点资源。"},{"title":"热点缓解","text":"Redis 预扣/库存分桶、TCC、MQ 队列削峰、缩短全局事务、条件更新；或拆成本地事务 + 异步。"}]},{"id":"tcc","title":"TCC","brief":"Try / Confirm / Cancel","details":[{"title":"三阶段","text":"Try 预留资源（冻结库存/金额），Confirm 确认扣减，Cancel 释放预留；业务侵入强，高并发可控。"},{"title":"空回滚","text":"Cancel 先到且无 Try：写“已取消”记录并返回成功，不释放不存在的资源。"},{"title":"悬挂与幂等","text":"迟到的 Try 查到已取消记录必须拒绝；Try/Confirm/Cancel 全部幂等，Confirm/Cancel 可重试。"}]},{"id":"outbox","title":"Outbox 与事务消息","brief":"本地消息表与半消息","details":[{"title":"Outbox","text":"业务表 + 消息表同本地事务提交；后台任务/CDC 投递 MQ 并重试；消费端幂等 + 对账补偿。"},{"title":"RocketMQ 事务消息","text":"Producer 发半消息到 RMQ_SYS_TRANS_HALF_TOPIC → 执行本地事务 → COMMIT/ROLLBACK/UNKNOWN → Broker 回查 checkLocalTransaction；用 @RocketMQTransactionListener。"},{"title":"RabbitMQ 与理论","text":"RabbitMQ 无事务消息；AMQP tx/publisher confirm 不保证与 DB 原子，需 Outbox + confirm + 消费幂等或 CDC；at-least-once + 幂等 ≈ 业务恰好一次。"}]},{"id":"saga-selection","title":"SAGA 与选型","brief":"无隔离与不适合场景","details":[{"title":"SAGA","text":"每个服务本地事务 + 补偿事件；正向/反向补偿，失败重试；没有隔离性，可能读到中间态。"},{"title":"方案不适合","text":"AT 不适合热点与强一致读；TCC 不适合不可改造或难设计补偿；Outbox 不适合同步强一致；SAGA 不适合强隔离业务。"},{"title":"选型口径","text":"先问是否允许最终一致 → Outbox/事务消息；要求强一致且高并发 → TCC；普通内部系统 → AT；外部不可控 → 对账/补偿。"}]}]},{"id":"S09","code":"S09","title":"链路追踪与排障","short":"W3C/B3 · 跨线程 · 排障方法论","x":450,"y":505,"status":"补测跳过","source":"S09.md","summary":"trace/span 模型与 W3C/B3 传播、Boot 3 Micrometer Tracing、跨线程 ContextSnapshot 与 MQ 透传、接口变慢的排障顺序与采样风险。","concepts":[{"id":"trace-model","title":"trace/span 模型","brief":"调用树与上下文","details":[{"title":"三要素","text":"traceId 全链路唯一；spanId 当前操作；parentSpanId 指向上游 span，只有三者都传才能拼出调用树。"},{"title":"span 内容","text":"服务名、操作名、起止时间、状态、标签、事件、子 span；区分自耗时与子耗时。"},{"title":"Baggage 与类别","text":"Baggage 随链路透传业务键值但不宜过大；常见 CLIENT/SERVER/PRODUCER/CONSUMER span，采样标记决定是否上报。"}]},{"id":"propagation","title":"W3C 与 B3 传播","brief":"traceparent 与 B3 格式","details":[{"title":"W3C traceparent","text":"格式 00-<32hex trace-id>-<16hex parent-id>-<2hex flags>；flags bit0 表示 sampled；tracestate 传递供应商扩展。"},{"title":"B3","text":"multi：X-B3-TraceId/SpanId/ParentSpanId/Sampled/Flags；single：traceId-spanId-samplingState-parentSpanId。"},{"title":"默认差异","text":"OpenTelemetry 默认 W3C；Brave 默认 B3；Boot 3 用 Micrometer Tracing 桥接 Brave/OTel，按生态统一传播格式。"}]},{"id":"micrometer","title":"Boot 3 追踪接入","brief":"Micrometer Tracing","details":[{"title":"替代 Sleuth","text":"Boot 3 / Cloud 2025 用 Micrometer Tracing，Sleuth 停止演进；可选 Brave 或 OTel 桥接与 exporter。"},{"title":"采样与 MDC","text":"management.tracing.sampling.probability 控制采样；logging.pattern.correlation 输出 traceId/spanId，便于日志与链路关联。"},{"title":"关键依赖","text":"micrometer-tracing-bridge-brave/otel + reporter（OTLP）；Feign/Web/MQ 通过 observation 自动注入或手动传 header。"}]},{"id":"cross-thread","title":"跨线程与 MQ","brief":"ContextSnapshot 捕获与清理","details":[{"title":"ThreadLocal 问题","text":"MDC 与 trace 上下文不自动跨线程；线程池复用会拿到残留上下文导致串号。"},{"title":"正确传播","text":"TaskDecorator 中 ContextSnapshot.captureAll() 捕获，执行时 snapshot.wrap(runnable) 恢复，执行后清理；Spring 6.1 提供 ContextPropagatingTaskDecorator。"},{"title":"MQ 与 Agent","text":"Spring Kafka/RabbitMQ 开 observation 可自动传播；RocketMQ/自研客户端需生产/消费拦截器写读 traceparent；SkyWalking/OTel Agent 自动覆盖常见组件，自定义需验证。"}]},{"id":"troubleshoot","title":"排障方法论","brief":"从止损到验证","flow":[{"label":"发现告警","desc":"告警/用户反馈：接口慢、错误率升、超时"},{"label":"先止损","desc":"限流、熔断、降级、回滚、扩容，先恢复业务"},{"label":"影响面与变更","desc":"确认影响范围、开始时间，回看最近发布/配置/流量变化"},{"label":"指标判断范围","desc":"单实例慢查本机；全实例慢查公共依赖、配置、变更"},{"label":"链路找慢 span","desc":"看 P99 与最慢 span，区分自耗时与子耗时继续下钻"},{"label":"证据验证","desc":"日志、线程 dump、连接池指标、GC 日志、慢 SQL、DB 指标"},{"label":"修复与观察","desc":"修正根因后观察 RED 指标与错误率恢复"},{"label":"保留现场复盘","desc":"保留 dump/链路/日志，写清根因、动作与改进项"}],"details":[{"title":"排查顺序","text":"先止损 → 确认影响面与最近变更 → 指标判断单实例/全实例 → 链路找最慢 span（自耗时 vs 子耗时）→ 日志/线程 dump/连接池/GC/DB 验证 → 修复观察。"},{"title":"看分位","text":"看 P99/P999 不看平均；全实例慢查公共依赖、配置和变更；单实例慢查本机 GC、线程、网络、磁盘。"},{"title":"慢 span 判断","text":"子 span 慢继续下钻；所有 span 都短但总耗时慢，优先怀疑排队、线程池、连接池、GC 停顿、重试退避、同步日志阻塞。"}]},{"id":"sampling","title":"采样与偶发故障","brief":"漏报与偶发超时方向","details":[{"title":"采样风险","text":"采样率低会漏掉故障请求，链路不可见；关键接口提高采样/尾部采样，并用指标告警兜底。"},{"title":"偶发超时方向","text":"网关/服务都没挂却偶发超时：查排队与线程池、连接池等待、GC/STW、网络抖动/重传、下游慢与重试退避、锁竞争。"},{"title":"证据链","text":"用 traceId 串起日志与指标，结合线程 dump、慢 SQL、连接池指标、GC 日志定位，不靠猜。"}]}]},{"id":"S10","code":"S10","title":"综合场景与面试表达","short":"全链路 · 幂等防超卖 · 故障演练","x":800,"y":505,"status":"订正过关","source":"S10.md","summary":"订单-库存-支付-优惠券全链路、幂等与防超卖、可靠消息、雪崩与故障演练、发布兼容回滚、STAR 表达与 45 分钟模拟面试。","concepts":[{"id":"order-flow","title":"下单支付链路","brief":"同步边界与异步补偿","flow":[{"label":"提交订单","desc":"前端带一次性 token/幂等键，防重复下单"},{"label":"预占库存","desc":"Redis Lua 预扣/预占，库存服务记录流水，防超卖"},{"label":"订单本地事务","desc":"写订单 + 写 Outbox 消息表，同一本地事务提交"},{"label":"投递订单事件","desc":"后台任务/CDC 发 MQ，失败重试，消费端幂等"},{"label":"库存确认/扣减","desc":"库存服务幂等消费，DB 条件更新真实扣减或预占"},{"label":"发起支付","desc":"订单返回支付参数，用户跳转支付渠道"},{"label":"支付回调","desc":"验签 → 支付流水号唯一键幂等 → 条件更新订单状态"},{"label":"支付成功事件","desc":"更新订单、确认库存、通知发货；超时未支付由关单任务释放库存"},{"label":"补偿与对账","desc":"定时对账补单、异常重试、死信处理，保证最终一致"}],"details":[{"title":"服务与数据","text":"网关鉴权限流路由；订单、库存、优惠券、支付各自持库；Nacos 注册配置，MQ 异步通知，Sentinel 治理，链路指标可观测。"},{"title":"同步 vs 异步","text":"下单强依赖订单 + 库存/券预占；支付结果依赖第三方回调，走异步最终一致 + 重试 + 对账，超时关单释放。"},{"title":"全链路","text":"提交 token → 库存预占 → 订单 + Outbox 同事务 → 发事件 → 支付成功消息 → 幂等更新订单 → 确认库存/关单释放。"}]},{"id":"idempotent","title":"幂等与防超卖","brief":"令牌、唯一键、条件更新","details":[{"title":"下单与支付","text":"提交 token/订单号唯一键防重；支付回调验签 + 支付流水号唯一键 + 状态机条件更新（WHERE status=PAYING）。"},{"title":"防超卖","text":"Redis Lua 预扣扛并发 + DB UPDATE stock SET available=available-n WHERE sku_id=? AND available>=n；stock_txn(order_no,sku_id) 唯一约束。"},{"title":"补偿与一致性","text":"预扣与 DB 扣减不一致要回滚 Redis/重试/对账；库存预占后支付成功确认、超时释放，避免一步扣死。"}]},{"id":"reliable-mq","title":"可靠消息","brief":"Outbox、ack 与消费幂等","details":[{"title":"Outbox","text":"订单写订单 + 消息表同本地事务；后台投递失败重试；消费端幂等（唯一键/去重表），对账兜底。"},{"title":"消费 ack","text":"业务处理成功落库后再手动 ack；失败不 ack 走重试；超过上限进死信 + 告警 + 补偿任务。"},{"title":"重复与顺序","text":"重复消费返回成功止重投；顺序消息只在同一分区内有序，并行看分区数；堆积先分清生产突增、消费慢、异常重试、消费者挂。"}]},{"id":"avalanche","title":"雪崩与故障演练","brief":"慢依赖、Nacos 与 MQ","details":[{"title":"雪崩链","text":"库存慢 SQL → 订单调用线程/连接池占满 → 上游超时 → 重试流量放大 → Gateway/全站雪崩；隔离共享资源是关键。"},{"title":"防护与止血","text":"超时逐层递减、按依赖隔离线程池/信号量、Sentinel 熔断慢调用/异常比、业务降级兜底、网关限流、重试预算；先止损再修根因。"},{"title":"Nacos 与 MQ","text":"Nacos 挂：已有调用靠本地缓存继续，新实例与配置刷新受影响；MQ 积压：扩容受分区限制，可转高并行 topic、死信、限流生产。"}]},{"id":"release","title":"发布兼容与回滚","brief":"先止损再兼容","details":[{"title":"止损","text":"发版后新消息旧消费者解析失败：关灰度/切回旧版/暂停新格式生产者；圈定受影响 topic、分区、时间窗。"},{"title":"修复顺序","text":"先升级消费者兼容新旧格式 → 隔离无法解析消息到死信 → 修数据后重放；补丁灰度验证再全量。"},{"title":"长期规范","text":"消息 schema 只加字段、不删不改类型，带版本与兼容测试；消费端先于生产端发布；DB 用扩展-迁移-收缩，禁止不可逆 DDL。"}]},{"id":"interview","title":"面试表达与模拟","brief":"结构、STAR、60 秒","details":[{"title":"项目自述","text":"3 分钟：业务与规模 → 架构与拆分 → 关键链路 → 你负责的难点与取舍 → 结果指标；不堆组件名。"},{"title":"答题结构","text":"先 30 秒结论，再原理/链路，再取舍与线上坑；排障题先止损和影响面，再证据链；STAR 必须有量化 Result。"},{"title":"模拟面试","text":"45 分钟：项目 5 + 原理 S01–S04 12 + 治理 S05–S08 12 + 场景排障 12 + 反问反馈 4；6 维度评分平均≥4 且无单项≤2 通过。"}]}]}],"links":[{"from":"S00","to":"S01","label":"容器 → 启动"},{"from":"S01","to":"S02","label":"Web 入口"},{"from":"S02","to":"S03","label":"数据与事务"},{"from":"S03","to":"S04","label":"数据源 / 可观测"},{"from":"S04","to":"S05","label":"配置中心"},{"from":"S05","to":"S06","label":"发现 → 调用"},{"from":"S06","to":"S07","label":"调用 → 治理"},{"from":"S07","to":"S08","label":"事务一致性"},{"from":"S08","to":"S09","label":"追踪排障"},{"from":"S09","to":"S10","label":"综合场景"},{"from":"S00","to":"S06","label":"代理底层","cross":true},{"from":"S02","to":"S07","label":"请求链路","cross":true},{"from":"S04","to":"S09","label":"可观测 → 排障","cross":true},{"from":"S06","to":"S08","label":"远程一致性","cross":true},{"from":"S07","to":"S10","label":"治理落地","cross":true}]};
+const CHAPTERS = DATA.chapters;
+const LINKS = DATA.links;
+const chapterById = new Map(CHAPTERS.map(c => [c.id, c]));
+
+const STORAGE_KEY = "spring-course-kb-path-v1";
+let path = [];
+let activeDetail = "";
+
+function esc(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function wrap(text, maxChars) {
+  const chars = Array.from(text);
+  if (chars.length <= maxChars) return [text];
+  const lines = [];
+  for (let i = 0; i < chars.length; i += maxChars) {
+    lines.push(chars.slice(i, i + maxChars).join(""));
+  }
+  return lines;
+}
+
+function tspanLines(lines, x, gap) {
+  return lines.map((line, i) => `<tspan x="${x}" dy="${i === 0 ? 0 : gap}">${esc(line)}</tspan>`).join("");
+}
+
+function nodeSvg(opts) {
+  const {
+    cx, cy, w, h, code, title, sub, action, id = "", selected = false,
+    status, titleMax = 14, subMax = 19
+  } = opts;
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+  const titleLines = wrap(title, titleMax);
+  const subLines = wrap(sub, subMax);
+  const codeY = y + 21;
+  const titleStart = y + 43;
+  const subStart = titleStart + titleLines.length * 16 + 7;
+  const stroke = selected ? "var(--accent)" : "var(--stroke2)";
+  const fill = selected ? "var(--node-selected)" : "var(--node)";
+  const dot = status
+    ? `<circle cx="${x + w - 14}" cy="${y + 14}" r="4" fill="var(${status === "ok" ? "--success" : "--warning"})"/>`
+    : "";
+  return `
+    <g class="node" data-action="${action}" data-id="${esc(id)}" tabindex="0" role="button">
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${selected ? 2 : 1}"/>
+      ${dot}
+      <text x="${cx}" y="${codeY}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--link)" letter-spacing=".4">${esc(code)}</text>
+      <text x="${cx}" y="${titleStart}" text-anchor="middle" font-size="${titleMax <= 14 ? 13 : 12}" font-weight="600" fill="var(--text)">${tspanLines(titleLines, cx, 16)}</text>
+      <text x="${cx}" y="${subStart}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${tspanLines(subLines, cx, 15)}</text>
+    </g>`;
+}
+
+function renderL1() {
+  const edgeSvg = LINKS.map(link => {
+    const a = chapterById.get(link.from);
+    const b = chapterById.get(link.to);
+    if (!a || !b) return "";
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const line = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(${link.cross ? "--faint" : "--stroke2"})" stroke-width="${link.cross ? 1 : 1.5}" ${link.cross ? 'stroke-dasharray="5 5"' : ""}/>`;
+    const label = link.label
+      ? `<text x="${mx}" y="${my - 5}" text-anchor="middle" font-size="10" font-weight="500" fill="var(--faint)" stroke="var(--panel)" stroke-width="4" paint-order="stroke">${esc(link.label)}</text>`
+      : "";
+    return `<g>${line}${label}</g>`;
+  }).join("");
+
+  const nodesSvg = CHAPTERS.map(c => nodeSvg({
+    cx: c.x, cy: c.y, w: 180, h: 104,
+    code: c.code, title: c.title, sub: c.short,
+    action: "chapter", id: c.id,
+    status: c.status.includes("跳过") ? "warn" : "ok"
+  })).join("");
+
+  return `<svg viewBox="0 0 1120 640" role="img" aria-label="L1 课程全景平面图">${edgeSvg}${nodesSvg}</svg>`;
+}
+
+function renderL2(chapter) {
+  const centerX = 560;
+  const centerY = 320;
+  const radiusX = 380;
+  const radiusY = 218;
+  const n = chapter.concepts.length;
+  const points = chapter.concepts.map((concept, i) => {
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return {
+      concept,
+      x: centerX + radiusX * Math.cos(angle),
+      y: centerY + radiusY * Math.sin(angle)
+    };
+  });
+  const edges = points.map(p =>
+    `<line x1="${centerX}" y1="${centerY}" x2="${p.x}" y2="${p.y}" stroke="var(--stroke2)" stroke-width="1.5"/>`
+  ).join("");
+  const center = nodeSvg({
+    cx: centerX, cy: centerY, w: 250, h: 104,
+    code: `${chapter.code} · L2`, title: chapter.title, sub: chapter.short,
+    action: "home", selected: true, titleMax: 13, subMax: 19
+  });
+  const nodes = points.map((p, i) => nodeSvg({
+    cx: p.x, cy: p.y, w: 224, h: 96,
+    code: `知识点 ${String(i + 1).padStart(2, "0")}`,
+    title: p.concept.title, sub: p.concept.brief,
+    action: "concept", id: p.concept.id, titleMax: 15, subMax: 19
+  })).join("");
+  return `<svg viewBox="0 0 1120 640" role="img" aria-label="L2 章节知识点图">${edges}${center}${nodes}</svg>`;
+}
+
+function renderL3(chapter, concept) {
+  const width = 1120;
+  const rootX = 560;
+  const rootY = 64;
+  const flow = concept.flow || null;
+  const flowCols = 4;
+  const stepW = 236;
+  const stepH = 104;
+  const stepGapX = 26;
+  const stepGapY = 38;
+  const rowStep = stepH + stepGapY;
+  const flowTop = 150;
+  const flowRows = flow ? Math.ceil(flow.length / flowCols) : 0;
+  const flowBottom = flow ? flowTop + (flowRows - 1) * rowStep + stepH : 118;
+  const cardsStart = flow ? flowBottom + 48 : 140;
+  const cardCols = 2;
+  const cardW = 506;
+  const cardH = 110;
+  const cardGapX = 28;
+  const cardGapY = 18;
+  const cardRows = Math.ceil(concept.details.length / cardCols);
+  const footerY = cardsStart + cardRows * cardH + (cardRows - 1) * cardGapY + 34;
+  const height = footerY + 18;
+
+  const flowPos = (i) => ({
+    row: Math.floor(i / flowCols),
+    x: 40 + (i % flowCols) * (stepW + stepGapX),
+    y: flowTop + Math.floor(i / flowCols) * rowStep
+  });
+
+  const defs = `<defs>
+    <marker id="kb-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="var(--stroke2)"/>
+    </marker>
+  </defs>`;
+
+  const root = nodeSvg({
+    cx: rootX, cy: rootY, w: 560, h: 84,
+    code: `${chapter.code} · L3`, title: concept.title, sub: concept.brief,
+    action: "chapter", id: chapter.id, selected: true, titleMax: 22, subMax: 24
+  });
+
+  const flowTitle = flow
+    ? `<text x="40" y="${flowTop - 16}" font-size="12" font-weight="600" fill="var(--muted)">执行流程 · 按序号阅读</text>`
+    : "";
+
+  const steps = flow ? flow.map((step, i) => {
+    const p = flowPos(i);
+    const labelLines = wrap(step.label, 22);
+    const descLines = wrap(step.desc, 20);
+    const descStart = p.y + (labelLines.length > 1 ? 64 : 54);
+    return `
+      <g>
+        <rect x="${p.x}" y="${p.y}" width="${stepW}" height="${stepH}" rx="12" fill="var(--node)" stroke="var(--stroke2)" stroke-width="1"/>
+        <circle cx="${p.x + 24}" cy="${p.y + 24}" r="11" fill="var(--bg)" stroke="var(--stroke)"/>
+        <text x="${p.x + 24}" y="${p.y + 28}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--muted)">${i + 1}</text>
+        <text x="${p.x + 42}" y="${p.y + 28}" font-size="11.5" font-weight="600" fill="var(--text)">${tspanLines(labelLines, p.x + 42, 14)}</text>
+        <text x="${p.x + 16}" y="${descStart}" font-size="10.5" fill="var(--muted)">${tspanLines(descLines, p.x + 16, 17)}</text>
+      </g>`;
+  }).join("") : "";
+
+  const arrows = flow ? flow.slice(0, -1).map((_, i) => {
+    const a = flowPos(i);
+    const b = flowPos(i + 1);
+    if (a.row === b.row) {
+      return `<line x1="${a.x + stepW}" y1="${a.y + stepH / 2}" x2="${b.x - 3}" y2="${b.y + stepH / 2}" stroke="var(--stroke2)" stroke-width="1.5" marker-end="url(#kb-arrow)"/>`;
+    }
+    const midY = a.y + stepH + stepGapY / 2;
+    return `<path d="M ${a.x + stepW / 2} ${a.y + stepH} V ${midY} H ${b.x + stepW / 2} V ${b.y - 3}" fill="none" stroke="var(--stroke2)" stroke-width="1.5" marker-end="url(#kb-arrow)"/>`;
+  }).join("") : "";
+
+  const cardsTitle = `<text x="40" y="${cardsStart - 14}" font-size="12" font-weight="600" fill="var(--muted)">细节索引 · 点击卡片高亮</text>`;
+
+  const cards = concept.details.map((detail, i) => {
+    const col = i % cardCols;
+    const row = Math.floor(i / cardCols);
+    const x = 40 + col * (cardW + cardGapX);
+    const top = cardsStart + row * (cardH + cardGapY);
+    const selected = activeDetail === detail.title;
+    const lines = wrap(detail.text, 35);
+    const fill = selected ? "var(--node-selected)" : "var(--node)";
+    const stroke = selected ? "var(--accent)" : "var(--stroke2)";
+    return `
+      <g class="node" data-action="detail" data-index="${i}" tabindex="0" role="button">
+        <rect x="${x}" y="${top}" width="${cardW}" height="${cardH}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${selected ? 2 : 1}"/>
+        <circle cx="${x + 26}" cy="${top + 26}" r="11" fill="var(--bg)" stroke="var(--stroke)"/>
+        <text x="${x + 26}" y="${top + 30}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--muted)">${i + 1}</text>
+        <text x="${x + 46}" y="${top + 31}" font-size="13.5" font-weight="600" fill="var(--text)">${esc(detail.title)}</text>
+        <text x="${x + 20}" y="${top + 58}" font-size="12" fill="var(--muted)">${tspanLines(lines, x + 20, 18)}</text>
+      </g>`;
+  }).join("");
+
+  const foot = `<text x="${width / 2}" y="${footerY}" text-anchor="middle" font-size="10.5" fill="var(--faint)">第三层为细节索引：执行流程在上、细节卡片在下；点击顶部节点返回第二层</text>`;
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="L3 知识点细节图">${defs}${root}${flowTitle}${steps}${arrows}${cardsTitle}${cards}${foot}</svg>`;
+}
+
+function render() {
+  const chapter = chapterById.get(path[0]);
+  const concept = chapter ? chapter.concepts.find(c => c.id === path[1]) : undefined;
+  const level = concept ? 3 : chapter ? 2 : 1;
+  if (!chapter && path.length) {
+    path = [];
+    activeDetail = "";
+  }
+
+  const crumbs = [];
+  crumbs.push(level === 1
+    ? `<span class="crumb current">课程全景</span>`
+    : `<button class="crumb" data-action="home">课程全景</button>`);
+  if (chapter) {
+    crumbs.push(`<span class="crumb-sep">/</span>`);
+    crumbs.push(level === 2
+      ? `<span class="crumb current">${esc(chapter.code)} ${esc(chapter.title)}</span>`
+      : `<button class="crumb" data-action="chapter" data-id="${esc(chapter.id)}">${esc(chapter.code)} ${esc(chapter.title)}</button>`);
+  }
+  if (concept) {
+    crumbs.push(`<span class="crumb-sep">/</span>`);
+    crumbs.push(`<span class="crumb current">${esc(concept.title)}</span>`);
+  }
+
+  let graph = "";
+  let info = "";
+
+  if (level === 1) {
+    graph = renderL1();
+    info = `
+      <div class="info">
+        <div class="info-main">
+          <div class="info-title">读图方式</div>
+          实线是主学习路径，虚线是跨章关联（例如 S00 容器与代理 → S06 Feign 动态代理；S04 可观测 → S09 排障）。点击任意章节节点进入第二层；节点右上角绿点=已过关/订正过关，黄点=补测跳过、遗留抽查。
+          <div class="legend-row">
+            <span class="legend-item"><span class="dot ok"></span>已过关 / 订正过关</span>
+            <span class="legend-item"><span class="dot warn"></span>补测跳过 / 遗留抽查</span>
+            <span class="legend-item"><span class="line-sample"></span>主学习路径</span>
+            <span class="legend-item"><span class="line-sample dash"></span>跨章关联</span>
+          </div>
+        </div>
+        <div class="info-side">
+          <div class="info-title">层级约定</div>
+          L1 章节平面图 → L2 章节内知识点图 → L3 知识点细节图。最多三层，不再向下展开；L3 点击卡片仅高亮，方便面试前快速扫读。
+        </div>
+      </div>`;
+  } else if (level === 2 && chapter) {
+    graph = renderL2(chapter);
+    const warn = chapter.status.includes("跳过");
+    info = `
+      <div class="info">
+        <div class="info-main">
+          <div class="info-title">
+            ${esc(chapter.code)} 节点说明
+            <span class="badge ${warn ? "warn" : "ok"}">${esc(chapter.status)}</span>
+            <span class="source">来源：docs/lessons-spring/${esc(chapter.source)}</span>
+          </div>
+          ${esc(chapter.summary)}
+        </div>
+        <div class="info-side">点击外围知识点节点进入 L3；点击中心章节节点、面包屑或“返回上一层”回到 L1。</div>
+      </div>`;
+  } else if (level === 3 && chapter && concept) {
+    graph = renderL3(chapter, concept);
+    const selected = concept.details.find(d => d.title === activeDetail);
+    info = `
+      <div class="info">
+        <div class="info-main">
+          <div class="info-title">L3 · ${esc(chapter.code)} / ${esc(concept.title)}</div>
+          ${selected
+            ? `<span><strong style="color:var(--text)">${esc(selected.title)}：</strong>${esc(selected.text)}</span>`
+            : `<span>${esc(concept.brief)}。点击下方细节卡片可高亮；再次点击取消高亮。</span>`}
+        </div>
+        <div class="info-side">提示：L3 已是最细层；返回 L2 换知识点，或回到 L1 换章节。面试前可按“原理 → 取舍 → 易错点”口述每张卡片。</div>
+      </div>`;
+  }
+
+  document.getElementById("app").innerHTML = `
+    <div>
+      <div class="title-row">
+        <h1>Spring Boot / Spring Cloud 面试课 · 三层知识图索引</h1>
+        <span class="pill">最多 3 层 · S00–S10</span>
+      </div>
+      <div class="subtitle">
+        L1 课程全景图 → 点击章节进入 L2 知识点图 → 点击知识点进入 L3 细节图。类似分层小世界索引：先看大平面，再逐层下钻到具体原理、取舍与面试口径。
+      </div>
+    </div>
+    <div class="topbar">
+      <div class="crumbs">
+        <span class="level-tag">L${level}</span>
+        ${crumbs.join("")}
+      </div>
+      <div class="actions">
+        <button class="btn" data-action="back" ${level === 1 ? "disabled" : ""}>返回上一层</button>
+        <button class="btn" data-action="home" ${level === 1 ? "disabled" : ""}>回到 L1</button>
+      </div>
+    </div>
+    <div class="svg-wrap">${graph}</div>
+    ${info}
+  `;
+}
+
+function savePath() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ path, activeDetail }));
+  } catch (_) {}
+}
+
+function go(changes) {
+  Object.assign(changes, {});
+  if (changes.path !== undefined) path = changes.path;
+  if (changes.activeDetail !== undefined) activeDetail = changes.activeDetail;
+  savePath();
+  render();
+}
+
+function currentChapter() {
+  return chapterById.get(path[0]);
+}
+function currentConcept() {
+  const chapter = currentChapter();
+  return chapter ? chapter.concepts.find(c => c.id === path[1]) : undefined;
+}
+
+function handleAction(action, target) {
+  if (action === "home") {
+    go({ path: [], activeDetail: "" });
+    return;
+  }
+  if (action === "back") {
+    if (path.length > 0) go({ path: path.slice(0, -1), activeDetail: "" });
+    return;
+  }
+  if (action === "chapter") {
+    const id = target.getAttribute("data-id");
+    if (id && chapterById.has(id)) go({ path: [id], activeDetail: "" });
+    return;
+  }
+  if (action === "concept") {
+    const chapter = currentChapter();
+    const id = target.getAttribute("data-id");
+    if (chapter && chapter.concepts.some(c => c.id === id)) {
+      go({ path: [chapter.id, id], activeDetail: "" });
+    }
+    return;
+  }
+  if (action === "detail") {
+    const concept = currentConcept();
+    const index = Number(target.getAttribute("data-index"));
+    if (concept && Number.isInteger(index) && concept.details[index]) {
+      const title = concept.details[index].title;
+      go({ activeDetail: activeDetail === title ? "" : title });
+    }
+  }
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target.closest("[data-action]") : null;
+  if (!target || target.disabled) return;
+  handleAction(target.getAttribute("data-action"), target);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const active = document.activeElement;
+  if (!(active instanceof Element) || !active.matches("[data-action]")) return;
+  event.preventDefault();
+  handleAction(active.getAttribute("data-action"), active);
+});
+
+(function restore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && Array.isArray(saved.path)) {
+      const chapter = chapterById.get(saved.path[0]);
+      if (!saved.path.length) {
+        path = [];
+      } else if (chapter && saved.path.length === 1) {
+        path = [chapter.id];
+      } else if (chapter && chapter.concepts.some(c => c.id === saved.path[1])) {
+        path = [chapter.id, saved.path[1]];
+        const concept = chapter.concepts.find(c => c.id === saved.path[1]);
+        if (typeof saved.activeDetail === "string" && concept && concept.details.some(d => d.title === saved.activeDetail)) {
+          activeDetail = saved.activeDetail;
+        }
+      }
+    }
+  } catch (_) {}
+})();
+
+render();
+</script>
+</body>
+</html>

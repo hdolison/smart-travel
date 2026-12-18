@@ -7,6 +7,7 @@ import {
   FolderOutlined,
   FormOutlined,
   PlusOutlined,
+  ReadOutlined,
   RightOutlined,
   UserOutlined,
 } from '@ant-design/icons'
@@ -381,6 +382,17 @@ export function Sidebar({
         </div>
 
         <div className="sidebar-foot">
+          {quota?.unlimited && (
+            <a
+              className="sidebar-doc-link"
+              href="/docs/lessons-spring/index.html"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ReadOutlined />
+              <span>Spring Cloud 小世界索引</span>
+            </a>
+          )}
           <QuotaBar quota={quota} compact />
           <div className="sidebar-user">
             <UserOutlined />
