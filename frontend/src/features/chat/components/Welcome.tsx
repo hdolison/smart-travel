@@ -11,14 +11,14 @@ interface Suggestion {
 
 const SUGGESTIONS: Suggestion[] = [
   {
-    title: '杭州三天亲子游',
-    prompt: '帮我规划杭州三天亲子行程，节奏轻松，想看自然风光和博物馆',
+    title: '广州出发 · 杭州亲子游',
+    prompt: '从广州出发，帮我规划杭州三天亲子行程，节奏轻松，想看自然风光和博物馆',
     modes: ['SMART_TRAVEL', 'SMART_SEARCH'],
     icon: <EnvironmentOutlined />,
   },
   {
-    title: '北京周末路线',
-    prompt: '北京周末两天怎么安排？想去经典景点，顺便查一下天气和交通',
+    title: '广州出发 · 北京周末路线',
+    prompt: '从广州出发，北京周末两天怎么安排？想去经典景点，顺便查一下往返交通和天气',
     modes: ['SMART_TRAVEL'],
     icon: <CompassOutlined />,
   },
@@ -29,14 +29,14 @@ const SUGGESTIONS: Suggestion[] = [
     icon: <GlobalOutlined />,
   },
   {
-    title: '长沙三日游 · 多助手',
+    title: '广州出发 · 长沙三日游',
     prompt: '高铁从广州出发去长沙玩三天，帮我规划行程并查往返高铁、酒店和门票，预算 3000 元',
     modes: ['EXPERT_TEAM'],
     icon: <TeamOutlined />,
   },
   {
-    title: '比较西湖与千岛湖',
-    prompt: '比较西湖和千岛湖哪个更适合 12 月周末游，给出依据和来源',
+    title: '广州出发 · 西湖与千岛湖',
+    prompt: '从广州出发，比较西湖和千岛湖哪个更适合 12 月周末游，给出依据和来源',
     modes: ['DEEP_THINKING', 'SMART_SEARCH'],
     icon: <ThunderboltOutlined />,
   },
