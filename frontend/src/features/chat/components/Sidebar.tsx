@@ -10,6 +10,7 @@ import {
   PlusOutlined,
   ReadOutlined,
   RightOutlined,
+  RobotOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { Button, Dropdown, Input, Modal, Popconfirm, Tag, Tooltip } from 'antd'
@@ -402,6 +403,15 @@ export function Sidebar({
               >
                 <CodeOutlined />
                 <span>Python AI 小世界索引</span>
+              </a>
+              <a
+                className="sidebar-doc-link"
+                href="/docs/lessons-spring-ai-alibaba/index.html"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <RobotOutlined />
+                <span>Spring AI Alibaba 小世界索引</span>
               </a>
             </>
           )}
